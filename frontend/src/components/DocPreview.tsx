@@ -1,0 +1,75 @@
+import { Fragment } from "react";
+import { numberParagraphs, ORDINALS, refLetter, TYPE_META } from "@/lib/engine";
+import type { DocumentIn } from "@/lib/types";
+
+// Highlights unresolved [PLACEHOLDERS] so they are never mistaken for completed facts.
+function T({ text }: { text: string }) {
+  const parts = text.split(/(\[[A-Z][A-Z0-9 ,/."'()-]{2,}\])/g);
+  return <>{parts.map((p, i) => (/^\[[A-Z]/.test(p) ? <span key={i} className="ph">{p}</span> : <Fragment key={i}>{p}</Fragment>))}</>;
+}
+
+function Labeled({ label, lines }: { label: string; lines: string[] }) {
+  return (
+    <>{lines.map((l, i) => (
+      <div key={i} className="grid grid-cols-[0.75in_1fr]"><span>{i === 0 ? label : ""}</span><span><T text={l} /></span></div>
+    ))}</>
+  );
+}
+
+// Center panel: on-screen render of the same block order the server engine (lib/docgen.py) exports.
+export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?: number }) {
+  const meta = TYPE_META[doc.doc_type];
+  const nums = numberParagraphs(doc.paragraphs);
+  const letterhead = doc.letterhead.filter((l) => l.trim());
+  const ident = doc.doc_type === "memo_mfr" ? [doc.ssic, doc.date] : [doc.ssic, doc.originator_code, doc.serial ? `Ser ${doc.serial}` : "", doc.date];
+  const vias = doc.via.filter((v) => v.trim());
+  const refs = doc.references.filter((r) => r.trim());
+  const encl = doc.enclosures.filter((e) => e.trim());
+  const s = doc.signature;
+  const sig = [(s.name || "[SIGNER NAME]").toUpperCase(), s.acting ? "Acting" : "", s.title, s.by_direction && s.by_direction_confirmed ? "By direction" : ""].filter(Boolean);
+  return (
+    <div style={{ transform: `scale(${scale})`, transformOrigin: "top center" }} className="mx-auto w-fit">
+      <article className="paper" data-testid="document-preview" aria-label="Document page preview">
+        {meta.letterhead && (
+          <div className="text-center">
+            {(letterhead.length ? letterhead : [doc.service === "USMC" ? "UNITED STATES MARINE CORPS" : "DEPARTMENT OF THE NAVY"]).map((l, i) => (
+              <div key={i} style={{ fontSize: i === 0 ? "10pt" : "8pt", fontWeight: i === 0 ? 700 : 400 }}><T text={l.toUpperCase()} /></div>
+            ))}
+          </div>
+        )}
+        <div style={{ marginLeft: "4.5in", marginTop: meta.letterhead ? "1.15em" : 0 }} data-testid="preview-ident">
+          {ident.filter(Boolean).map((l, i) => <div key={i}>{l}</div>)}
+        </div>
+        {meta.endorsement && <p className="mt-[1.15em]"><T text={`${ORDINALS[doc.endorsement_number - 1]} ENDORSEMENT on ${doc.basic_letter || "[IDENTIFY BASIC LETTER]"}`} /></p>}
+        {meta.heading && <p className="mt-[1.15em]">{meta.heading}</p>}
+        {meta.addressed && (
+          <div className="mt-[1.15em]">
+            <Labeled label="From:" lines={[doc.sender || "[CONFIRM ORIGINATOR]"]} />
+            <Labeled label="To:" lines={[doc.recipient || "[CONFIRM RECIPIENT]"]} />
+            {vias.length > 0 && <Labeled label="Via:" lines={vias.map((v, i) => (vias.length > 1 ? `(${i + 1}) ${v}` : v))} />}
+          </div>
+        )}
+        <div className="mt-[1.15em]" data-testid="preview-subject"><Labeled label="Subj:" lines={[(doc.subject || "[INSERT SUBJECT]").toUpperCase()]} /></div>
+        {(refs.length > 0 || encl.length > 0) && (
+          <div className="mt-[1.15em]">
+            {refs.length > 0 && <Labeled label="Ref:" lines={refs.map((r, i) => `(${refLetter(i)}) ${r}`)} />}
+            {encl.length > 0 && <Labeled label="Encl:" lines={encl.map((e, i) => `(${i + 1}) ${e}`)} />}
+          </div>
+        )}
+        <div className="mt-[1.15em]">
+          {doc.paragraphs.map((p, i) => (
+            <p key={p.id} style={{ textIndent: `${p.level * 0.25}in`, marginBottom: "1.15em" }} data-testid={`preview-paragraph-${i}`}>
+              {nums[i]}&nbsp;&nbsp;<T text={p.text} />
+            </p>
+          ))}
+        </div>
+        <div style={{ marginLeft: "3.25in", marginTop: "3.45em" }} data-testid="preview-signature">
+          {sig.map((l, i) => <div key={i}><T text={l} /></div>)}
+        </div>
+        {doc.copy_to.filter((c) => c.trim()).length > 0 && (
+          <div className="mt-[1.15em]"><div>Copy to:</div>{doc.copy_to.filter((c) => c.trim()).map((c, i) => <div key={i}>{c}</div>)}</div>
+        )}
+      </article>
+    </div>
+  );
+}

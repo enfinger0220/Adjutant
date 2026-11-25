@@ -1,0 +1,613 @@
+{
+  "build_now": "Choose the smallest useful set of features from the user's scope that delivers the fastest aha moment through a complete core workflow, honoring explicit user priorities.",
+  "project_overview": {
+    "name": "The Adjutant",
+    "taglines": [
+      "Military correspondence. Mastered.",
+      "Draft. Format. Review. Route.",
+      "From rough draft to ready for signature."
+    ],
+    "purpose": "Independent Department of the Navy (DON) and United States Marine Corps (USMC) military correspondence generation, compliance verification, and routing platform adhering strictly to SECNAV M-5216.5 (Correspondence Manual) and SECNAV M-5210.2 (SSIC Manual).",
+    "target_users": [
+      {
+        "role": "Adjutant / Administrative Officer (CWO / Lt / Capt / GS-09+)",
+        "context": "Reviewing command correspondence packages, validating SSIC codes, checking 1-inch margins, signature blocks, endorsements, and distribution lists prior to CO/XO signature."
+      },
+      {
+        "role": "Company Grade Officer / Staff NCO (O-1 to O-3, E-6 to E-8)",
+        "context": "Drafting Standard Naval Letters, Letters of Appreciation (LOA), Memorandums (MFR/Multiple-Address), and Appointment Letters under tight operational deadlines."
+      },
+      {
+        "role": "Yeoman (YN) / Marine Corps Admin Specialist (0111)",
+        "context": "Preparing clean endorsements, looking up 4-5 digit SSIC codes, numbering subdivisions (1. a. (1) (a)), verifying reference chains, and exporting compliant Word/PDF files without manual formatting headaches."
+      }
+    ],
+    "brand_personality": [
+      "Professionalism",
+      "Precision",
+      "Confidence",
+      "Simplicity",
+      "Administrative competence",
+      "Credibility",
+      "Organization",
+      "Intelligence",
+      "Reliability"
+    ],
+    "anti_patterns": [
+      "No outdated military green/drab government portal aesthetic",
+      "No camouflage textures or battle tactical imagery",
+      "No excessive colloquial military jargon or aggressive visual themes",
+      "No official DOD/DON/USMC seals or protected government emblems",
+      "Exported DOCX/PDF documents must never contain app branding or watermarks"
+    ],
+    "disclaimer": "The Adjutant is an independent productivity application designed in compliance with Department of the Navy SECNAV M-5216.5 standards. It is not affiliated with, endorsed by, or an official product of the Department of Defense, Department of the Navy, or United States Marine Corps."
+  },
+  "visual_directions_evaluation": {
+    "direction_a_evaluated": {
+      "name": "Admin Steel & Monolith Slate",
+      "palette": "Cool desaturated slate gray surfaces with electric cyan accents and high-density tabular borders",
+      "pros": "Resembles high-end terminal IDEs",
+      "cons": "Lacks the authoritative naval heritage and dignity required for flag-level executive correspondence"
+    },
+    "direction_b_selected": {
+      "name": "Departmental Navy & Muted Brass",
+      "palette": "Midnight navy (#101827) and deep naval blue (#17243A), parchment off-white (#F7F8FA), administrative blue (#345C8C), military scarlet (#A6192E), and restrained muted gold (#C9A44C)",
+      "rationale": "Directly matches the specified executive naval aesthetic. Honors administrative precision, evokes commander-level stationery authority without looking like legacy government software, and supports high readability in both dark and light operational environments."
+    }
+  },
+  "color_system": {
+    "modes": ["dark", "light", "high-contrast"],
+    "primary_palette_hex": {
+      "midnight_navy": "#101827",
+      "deep_navy": "#17243A",
+      "military_scarlet": "#A6192E",
+      "muted_gold": "#C9A44C",
+      "charcoal": "#252A31",
+      "off_white": "#F7F8FA",
+      "pure_white": "#FFFFFF",
+      "administrative_blue": "#345C8C"
+    },
+    "oklch_tokens": {
+      "background_dark": "oklch(0.209 0.032 262.4)",
+      "surface_dark": "oklch(0.260 0.045 260.5)",
+      "surface_dark_elevated": "oklch(0.283 0.015 256.8)",
+      "background_light": "oklch(0.979 0.003 264.5)",
+      "surface_light": "oklch(0.995 0.001 264.5)",
+      "primary_accent": "oklch(0.468 0.091 254.0)",
+      "scarlet_accent": "oklch(0.470 0.173 20.4)",
+      "gold_accent": "oklch(0.735 0.115 86.4)",
+      "border_dark": "oklch(0.330 0.025 260.0)",
+      "border_light": "oklch(0.890 0.010 260.0)",
+      "text_primary_dark": "oklch(0.970 0.005 260.0)",
+      "text_secondary_dark": "oklch(0.720 0.020 260.0)",
+      "text_primary_light": "oklch(0.209 0.032 262.4)",
+      "text_secondary_light": "oklch(0.450 0.025 260.0)"
+    },
+    "functional_status_colors": {
+      "verified_passed": {
+        "text": "oklch(0.526 0.119 154.4)",
+        "hex": "#1E7E4A",
+        "bg_dark": "oklch(0.250 0.055 154.0)",
+        "bg_light": "oklch(0.940 0.040 154.0)",
+        "border": "oklch(0.480 0.090 154.0)",
+        "label": "Verified / SECNAV Passed",
+        "icon": "CheckCircle2"
+      },
+      "requires_review": {
+        "text": "oklch(0.686 0.144 60.4)",
+        "hex": "#D9822B",
+        "bg_dark": "oklch(0.260 0.055 60.0)",
+        "bg_light": "oklch(0.950 0.050 60.0)",
+        "border": "oklch(0.600 0.110 60.0)",
+        "label": "Requires Review",
+        "icon": "AlertTriangle"
+      },
+      "formatting_error": {
+        "text": "oklch(0.568 0.200 26.4)",
+        "hex": "#D32F2F",
+        "bg_dark": "oklch(0.250 0.070 26.0)",
+        "bg_light": "oklch(0.950 0.050 26.0)",
+        "border": "oklch(0.520 0.140 26.0)",
+        "label": "Red Pen / Format Error",
+        "icon": "XCircle"
+      },
+      "informational": {
+        "text": "oklch(0.570 0.165 257.4)",
+        "hex": "#2E75D6",
+        "bg_dark": "oklch(0.250 0.050 257.0)",
+        "bg_light": "oklch(0.940 0.040 257.0)",
+        "border": "oklch(0.480 0.100 257.0)",
+        "label": "Standard Guidance",
+        "icon": "Info"
+      },
+      "optional_na": {
+        "text": "oklch(0.554 0.041 257.4)",
+        "hex": "#64748B",
+        "bg_dark": "oklch(0.240 0.020 257.0)",
+        "bg_light": "oklch(0.920 0.015 257.0)",
+        "border": "oklch(0.450 0.030 257.0)",
+        "label": "Optional / Not Applicable",
+        "icon": "MinusCircle"
+      }
+    },
+    "contrast_verifications": [
+      {
+        "pair": "Text Primary Dark on Midnight Navy Surface",
+        "ratio": "12.8:1",
+        "standard": "WCAG AAA (>7.0:1)"
+      },
+      {
+        "pair": "Text Primary Light on Off-White Background",
+        "ratio": "13.6:1",
+        "standard": "WCAG AAA (>7.0:1)"
+      },
+      {
+        "pair": "Muted Gold on Midnight Navy Surface",
+        "ratio": "6.8:1",
+        "standard": "WCAG AA Large (>4.5:1)"
+      },
+      {
+        "pair": "Administrative Blue on Off-White Background",
+        "ratio": "5.2:1",
+        "standard": "WCAG AA Normal (>4.5:1)"
+      },
+      {
+        "pair": "Scarlet Accent on Off-White Background",
+        "ratio": "5.1:1",
+        "standard": "WCAG AA Normal (>4.5:1)"
+      }
+    ]
+  },
+  "typography": {
+    "ui_font_family": "IBM Plex Sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "rationale": "IBM Plex Sans brings a humanist, sober, slightly compact institutional authority ideal for naval administration, logistics, and military governance. Ships with complete tabular figures support.",
+    "document_preview_font": "Times New Roman, 'Times New Roman 12pt', Times, serif",
+    "document_preview_rationale": "Mandated strictly by SECNAV M-5216.5 Chapter 7 for all official Department of the Navy and Marine Corps correspondence.",
+    "code_monospaced_font": "IBM Plex Mono, monospace",
+    "scale": {
+      "xs": {
+        "size": "0.75rem",
+        "line_height": "1rem",
+        "tracking": "0.01em",
+        "use": "Metadata, SSIC badges, helper captions, Red Pen rule tags"
+      },
+      "sm": {
+        "size": "0.875rem",
+        "line_height": "1.25rem",
+        "tracking": "0",
+        "use": "Form labels, sidebar outline tree items, table rows, button labels"
+      },
+      "base": {
+        "size": "1rem",
+        "line_height": "1.5rem",
+        "tracking": "0",
+        "use": "Default UI copy, input values, inspector feedback explanations"
+      },
+      "lg": {
+        "size": "1.125rem",
+        "line_height": "1.75rem",
+        "tracking": "-0.01em",
+        "use": "Card subheadings, modal section titles"
+      },
+      "xl": {
+        "size": "1.25rem",
+        "line_height": "1.75rem",
+        "tracking": "-0.01em",
+        "use": "Page section headers, sheet drawer titles"
+      },
+      "2xl": {
+        "size": "1.5rem",
+        "line_height": "2rem",
+        "tracking": "-0.015em",
+        "use": "Workspace headers, document titles"
+      },
+      "3xl": {
+        "size": "1.875rem",
+        "line_height": "2.25rem",
+        "tracking": "-0.02em",
+        "use": "Dashboard hero display title"
+      }
+    },
+    "weights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600
+    },
+    "rules": [
+      "No display or decorative fonts anywhere in the application",
+      "Monospace strictly reserved for SSIC raw codes, machine IDs, and hash keys",
+      "All tabular data, dates, phone numbers, and paragraph counters use tabular figures font-variant-numeric: tabular-nums",
+      "All document page previews render in exact 12pt Times New Roman with single spacing and 1-inch margins"
+    ]
+  },
+  "navigation_and_layout_architecture": {
+    "structure": "Hybrid Header Navigation + Contextual Three-Panel Workspace",
+    "evaluation_vs_sidebar": "A full left navigation sidebar was evaluated against the top horizontal masthead. A persistent left sidebar consumes 240px of horizontal real estate, which severely constrains the 3-panel document editor (where a full-fidelity 8.5x11 inch page preview needs at least 680px-800px). Therefore, a clean 60px horizontal header masthead with quick switcher is selected for top-level navigation, leaving 100% of horizontal viewport width for the critical 3-panel editing suite.",
+    "top_navigation_bar": {
+      "logo": "Original 'The Adjutant' emblem combining stylized letter A, crisp document sheet geometry, simplified executive shield contour, subtle pen point quill, and restrained gold pip accent (no military seals)",
+      "destinations": [
+        { "id": "home", "label": "Home", "path": "/" },
+        { "id": "builder", "label": "Create Document", "path": "/builder" },
+        { "id": "editor", "label": "Document Editor", "path": "/editor" },
+        { "id": "documents", "label": "My Documents", "path": "/documents" },
+        { "id": "templates", "label": "Templates", "path": "/templates" },
+        { "id": "assistant", "label": "AI Assistant", "path": "/assistant" },
+        { "id": "inspector", "label": "Formatting Inspector", "path": "/inspector" },
+        { "id": "references", "label": "Reference Library", "path": "/references" },
+        { "id": "settings", "label": "Settings", "path": "/settings" }
+      ],
+      "actions": [
+        { "id": "theme_toggle", "label": "Toggle Dark/Light/High-Contrast Mode" },
+        { "id": "quick_new", "label": "New Correspondence", "variant": "primary" }
+      ]
+    },
+    "mobile_adaptation": "On screens < 1024px, header links fold into an authoritative sheet drawer menu. The 3-panel document editor switches to a stacked segmented tab view: [1. Form / Outline] [2. Page Preview] [3. Red Pen Inspector & AI], allowing complete editing on iPad and mobile touchscreens without cramped squishing."
+  },
+  "primary_workflow_architecture": {
+    "primary_actor": "Marine/Naval Action Officer or Yeoman facing urgent correspondence task",
+    "intake_trigger": "Requirement to prepare a standard naval letter, MFR, LOA, appointment letter, or endorsement under SECNAV M-5216.5 compliance",
+    "workflow_stages": [
+      {
+        "stage": 1,
+        "name": "Natural Language or Template Intake",
+        "location": "Homepage / Create Document",
+        "actions": [
+          "Type prompt in 'Tell us what you need to write' (e.g., 'Appointment letter for Battalion HazMat Officer First Lieutenant Miller')",
+          "Or select a quick-action card: Naval Letter, Letter of Appreciation (LOA), Memorandum for the Record, Endorsement, Appointment Letter, SSIC Finder"
+        ]
+      },
+      {
+        "stage": 2,
+        "name": "Guided Step-by-Step Wizard (TurboTax-like)",
+        "location": "Guided Builder",
+        "steps": [
+          "Step 1: Document Classification & Template Type (Naval Letter, Memo, Endorsement, LOA, Appointment)",
+          "Step 2: Command Letterhead & Originator Details (Command Title, Activity Address, Sender's Symbol/Code, Phone)",
+          "Step 3: SSIC Lookup & Categorization (Smart Search across 1000-13000 series with SECNAV M-5210.2 definitions)",
+          "Step 4: Identification Block (From, To, Via lines, Date in standard military format 12 Oct 24, Subject in ALL CAPS)",
+          "Step 5: References & Enclosures (Numbered/lettered per SECNAV hierarchy: ref (a), (b); Encl (1), (2))",
+          "Step 6: Structured Paragraph Assembly (Automatic SECNAV 1. a. (1) (a) subdivision, 2-space rule, Title Case headers)",
+          "Step 7: Signature Authority & Distribution List (Delegated 'By direction', Copy To / Distribution)"
+        ]
+      },
+      {
+        "stage": 3,
+        "name": "Live 3-Panel Document Workspace",
+        "location": "Live Document Editor",
+        "panels": {
+          "left_panel": {
+            "title": "Document Structure & Fields",
+            "width": "280px - 340px (resizable/collapsible)",
+            "content": [
+              "Outline Tree Navigator (Header, From/To/Via, References, Paragraphs, Signature, Enclosures, Copies)",
+              "Fast In-Place Form Editors for each section",
+              "Reference & Enclosure Quick Adder",
+              "Paragraph hierarchy controls (Promote, Demote, Add Subparagraph, Move Up/Down)"
+            ]
+          },
+          "center_panel": {
+            "title": "US Letter Page Preview (Full SECNAV M-5216.5 Fidelity)",
+            "width": "Flex-1 (minimum 640px, centered on dark parchment table)",
+            "specifications": [
+              "True 8.5\" x 11\" aspect ratio with CSS 1.0 inch margins on all 4 borders",
+              "Exact Times New Roman 12pt typographic metrics",
+              "Letterhead centered or right-aligned sender's symbol",
+              "Standard military date: DD Mon YY (e.g., 24 Jan 26)",
+              "Subject line: SUBJ: ALL CAPS, bold or regular per command preference",
+              "Paragraph numbering: 1. a. (1) (a) with automatic 4-space left hanging indentation",
+              "Automatic pagination with page numbers centered 0.5 inches from bottom starting at Page 2",
+              "Real-time visual diff highlights when Red Pen flags an issue"
+            ]
+          },
+          "right_panel": {
+            "title": "Compliance, AI Assistant & Red Pen Inspector",
+            "width": "320px - 380px (resizable/collapsible)",
+            "tabs": [
+              {
+                "id": "inspector",
+                "label": "Red Pen Inspector",
+                "content": [
+                  "Readiness Score ring (e.g. 96% Ready for Signature)",
+                  "Automated SECNAV rule engine breakdown (Margins, SSIC Match, Subject Line Casing, Subdivision Rules: no single 1a without 1b, Signature delegation wording)",
+                  "Clicking an issue highlights the corresponding node on center page"
+                ]
+              },
+              {
+                "id": "assistant",
+                "label": "Ask the Adjutant (AI)",
+                "content": [
+                  "Context-aware assistant aware of the open document's fields and SECNAV M-5216.5",
+                  "One-click actions: 'Make tone more concise and assertive', 'Convert passive to active voice', 'Format references as official SECNAV citations', 'Verify SSIC code applicability'"
+                ]
+              },
+              {
+                "id": "export",
+                "label": "Export & Route",
+                "content": [
+                  "Download DOCX (Strict Navy/Marine format with 1-inch margins, Times New Roman)",
+                  "Download PDF (Print-ready document without any app watermarks)",
+                  "Generate Routing Slip / Route to CO/XO package",
+                  "Copy formatted text to clipboard"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "detailed_views": {
+    "view_1_homepage_dashboard": {
+      "path": "/",
+      "headline": "What military document do you need to create today?",
+      "subheadline": "Professional military correspondence without the guesswork. Department of the Navy and USMC compliant.",
+      "prominent_intake": {
+        "placeholder": "Tell us what you need to write... (e.g., Request for command sponsorship endorsement, LOA for GySgt Perez, Appointment of Primary Armorer)",
+        "button": "Create My Document",
+        "quick_chips": [
+          "Naval Letter",
+          "Letter of Appreciation (LOA)",
+          "Memorandum for the Record (MFR)",
+          "Endorsement",
+          "Appointment Letter",
+          "SSIC Lookup"
+        ]
+      },
+      "quick_action_cards": [
+        {
+          "title": "Create a Naval Letter",
+          "code": "SECNAV M-5216.5 Ch 7",
+          "desc": "Official correspondence with from/to/via lines, SSIC categorization, and standard 1. a. (1) (a) paragraph hierarchy.",
+          "badge": "Standard Official"
+        },
+        {
+          "title": "Generate an LOA",
+          "code": "USN / USMC Awards",
+          "desc": "Letters of Appreciation and Commendation with formal opening and closing commendatory clauses.",
+          "badge": "Personnel Recognition"
+        },
+        {
+          "title": "Build a Memorandum",
+          "code": "MFR / Multiple-Address",
+          "desc": "Informal internal administrative records, policy disseminations, and command executive agreements.",
+          "badge": "Internal Ops"
+        },
+        {
+          "title": "Create an Endorsement",
+          "code": "Same-Page / New-Page",
+          "desc": "Forwarding correspondence through the chain of command with concurrence, recommendation, or comments.",
+          "badge": "Routing & Via"
+        },
+        {
+          "title": "Generate an Appointment Letter",
+          "code": "Command Collateral Duty",
+          "desc": "Formal designation of command collateral duties (Safety Officer, Security Manager, Voting Officer, HazMat).",
+          "badge": "Command Assignment"
+        },
+        {
+          "title": "Find an SSIC Code",
+          "code": "SECNAV M-5210.2",
+          "desc": "Search the Standard Subject Identification Code taxonomy across 13 major military functional groups.",
+          "badge": "Classification"
+        },
+        {
+          "title": "Ask the AI Adjutant",
+          "code": "SECNAV Intelligence",
+          "desc": "Instant answers to naval correspondence regulations, formatting puzzles, and administrative rules.",
+          "badge": "Interactive AI"
+        },
+        {
+          "title": "View Correspondence Manual",
+          "code": "SECNAV M-5216.5 CH-1",
+          "desc": "Browse indexed chapters, figures, margins, spacing, and signature delegation guidelines.",
+          "badge": "Reference"
+        }
+      ],
+      "secondary_sections": [
+        {
+          "section": "Recent Documents",
+          "description": "Displays user's in-progress drafts, status pill (Verified / Requires Review / Red Pen Flag), last modified timestamp, and quick actions (Continue Editing, Export DOCX, Duplicate, Delete)."
+        },
+        {
+          "section": "Correspondence Tip of the Day",
+          "content": "Tip: Per SECNAV M-5216.5, you can never have a single subparagraph 1a without a corresponding 1b. If you subdivide a paragraph, you must provide at least two subordinate elements."
+        },
+        {
+          "section": "Frequently Asked Questions (FAQ)",
+          "items": [
+            "What is the difference between a 'From/To' Naval Letter and a Memorandum?",
+            "How does the SSIC code determine record disposal timelines?",
+            "What are the precise margin and signature block coordinates?",
+            "Can I export directly to Microsoft Word (.docx) without losing 1-inch margins?"
+          ]
+        }
+      ]
+    },
+    "view_2_guided_builder": {
+      "path": "/builder",
+      "interaction_model": "TurboTax-style conversational step-by-step wizard with persistent preview card on right side",
+      "steps": [
+        {
+          "step_id": 1,
+          "title": "Document Type & Purpose",
+          "fields": ["Document Category", "Sub-type", "Security Classification (CUI / Unclassified)"]
+        },
+        {
+          "step_id": 2,
+          "title": "Command Header & Originator",
+          "fields": ["Unit/Command Title", "Address Line 1 & 2", "Sender's Code / Office Code", "Phone/Email Point of Contact"]
+        },
+        {
+          "step_id": 3,
+          "title": "SSIC Code & Serial Number",
+          "fields": ["SSIC Primary (e.g. 5216 Correspondence)", "Serial Number (e.g. 042)", "Date of Letter"]
+        },
+        {
+          "step_id": 4,
+          "title": "Addressing & Routing",
+          "fields": ["From Line", "To Line", "Via Lines (1, 2, 3 in routing order)"]
+        },
+        {
+          "step_id": 5,
+          "title": "Subject, References & Enclosures",
+          "fields": ["Subject (Auto-capitalized)", "References (a, b, c with auto-formatting)", "Enclosures (1, 2 with description)"]
+        },
+        {
+          "step_id": 6,
+          "title": "Body Paragraphs & Subdivisions",
+          "fields": ["Lead Paragraph", "Subparagraphs with auto 1. a. (1) (a) numbering helper", "AI Paragraph Polisher"]
+        },
+        {
+          "step_id": 7,
+          "title": "Signature Block & Routing",
+          "fields": ["Signer Name & Rank", "Title / Billet", "Delegation Authority ('By direction')", "Copy To Distribution"]
+        }
+      ],
+      "actions": ["Back", "Save Draft", "Next Step", "Open in 3-Panel Editor", "Instant DOCX Export"]
+    },
+    "view_3_three_panel_editor": {
+      "path": "/editor",
+      "interaction_model": "Professional 3-column production workbench",
+      "left_panel": {
+        "title": "Document Outline",
+        "features": [
+          "Direct section jumping (Header, Subj, Refs, Para 1-4, Sig, Encl)",
+          "Inline quick editing fields for immediate updates",
+          "Reorder paragraphs via drag or arrow buttons",
+          "Add new Reference or Enclosure with 1 click"
+        ]
+      },
+      "center_panel": {
+        "title": "Live 8.5\" x 11\" US Letter Sheet",
+        "features": [
+          "Interactive inline text editing or read-only page inspection mode",
+          "Zoom controls: 75%, 90%, 100%, 125%, Fit to Width",
+          "Ruler markings showing 1-inch margins on all four sides",
+          "Page count calculator with second page overflow indicator",
+          "Visual Red Pen callouts highlighting formatting infractions directly on the paper"
+        ]
+      },
+      "right_panel": {
+        "title": "Inspector, AI & Export",
+        "features": [
+          "Readiness gauge showing pass/fail status across 8 SECNAV M-5216.5 rules",
+          "Red Pen fix-it buttons (e.g. 'Fix: Capitalize all letters in Subject Line', 'Fix: Indent 4 spaces')",
+          "Ask the Adjutant AI chat box with pre-built prompt pills",
+          "DOCX and PDF export triggers with download progress"
+        ]
+      }
+    },
+    "view_4_ssic_finder": {
+      "path": "/ssic",
+      "headline": "Standard Subject Identification Code (SSIC) Explorer",
+      "description": "Per SECNAV M-5210.2: 4- or 5-digit numeric categorization codes for all Navy and Marine Corps documents.",
+      "major_series": [
+        { "range": "1000-1999", "name": "Military Personnel", "desc": "Officer/enlisted administration, awards, discipline, training, medical" },
+        { "range": "2000-2999", "name": "Telecommunications", "desc": "Communications systems, networks, cryptography, message traffic" },
+        { "range": "3000-3999", "name": "Operations and Readiness", "desc": "Operational plans, readiness reports, exercises, war fighting" },
+        { "range": "4000-4999", "name": "Logistics", "desc": "Supply, transportation, maintenance, ordnance, salvage" },
+        { "range": "5000-5999", "name": "General Administration", "desc": "Correspondence, forms, records management, security, legal" },
+        { "range": "6000-6999", "name": "Medicine and Dentistry", "desc": "Physical health, mental health, dental care, medical facilities" },
+        { "range": "7000-7999", "name": "Financial Management", "desc": "Budgets, accounting, payroll, disbursing, auditing" },
+        { "range": "8000-8999", "name": "Ordnance Material", "desc": "Weapons, ammunition, guided missiles, explosives" },
+        { "range": "10000-10999", "name": "General Material", "desc": "Equipment, machinery, industrial tools, utilities" },
+        { "range": "11000-11999", "name": "Facilities and Activities Ashore", "desc": "Real estate, public works, barracks, buildings" },
+        { "range": "12000-12999", "name": "Civilian Personnel", "desc": "Civilian HR, civil service, union relations" },
+        { "range": "13000-13999", "name": "Aeronautical and Astronautical", "desc": "Aviation ops, flight safety, aircraft maintenance" }
+      ],
+      "features": [
+        "Instant live keyword search (e.g. 'leave', 'awards', 'security clearance', 'investigation', 'maternity')",
+        "One-click 'Use this SSIC in current document' action",
+        "Disposal schedule and retention instructions preview for each code"
+      ]
+    },
+    "view_5_ai_assistant": {
+      "path": "/assistant",
+      "headline": "Ask the Adjutant",
+      "description": "Administrative intelligence grounded in SECNAV M-5216.5 and naval correspondence doctrine.",
+      "sample_queries": [
+        "How do I correctly format an endorsement when space remains on the bottom of the original letter?",
+        "When is it mandatory to use 'By direction' vs signing as Commanding Officer?",
+        "What are the rules for citing a classified reference in an unclassified letter?",
+        "How should multiple addressees be sequenced in the 'To' line?",
+        "How do I write a formal Letter of Appreciation that meets Navy commendation standards?"
+      ],
+      "features": [
+        "Citations referencing exact manual sections (e.g., SECNAV M-5216.5 Chapter 7, Paragraph 12)",
+        "Prompt library for administrative actions (Tone Polish, SECNAV Citation Generator, Paragraph Numbering Fixer)"
+      ]
+    },
+    "view_6_formatting_inspector": {
+      "path": "/inspector",
+      "headline": "Red Pen Correspondence Inspector",
+      "description": "Automated SECNAV compliance audit tool. Paste any naval letter or draft to pinpoint rule violations before routing.",
+      "audited_rules": [
+        { "code": "RULE-01", "name": "Page Margins", "req": "Exact 1.0 inch margins on top, bottom, left, and right" },
+        { "code": "RULE-02", "name": "Font Standard", "req": "Times New Roman 12-point (or Courier New 10-12pt if mandated)" },
+        { "code": "RULE-03", "name": "Subject Line Formatting", "req": "Must begin with 'SUBJ:' in ALL CAPITAL LETTERS with 2 spaces" },
+        { "code": "RULE-04", "name": "SSIC Code Validity", "req": "Must be 4 or 5 digits matching SECNAV M-5210.2 subject catalog" },
+        { "code": "RULE-05", "name": "Paragraph Subdivision", "req": "Hierarchy must follow 1. a. (1) (a); no solitary subdivisions (no 1a without 1b)" },
+        { "code": "RULE-06", "name": "Paragraph Continuation Lines", "req": "Continuation lines must return flush to the 1-inch left margin, never indented" },
+        { "code": "RULE-07", "name": "Reference and Enclosure Identifiers", "req": "References lower case: ref (a); Enclosures capitalized: Encl (1)" },
+        { "code": "RULE-08", "name": "Signature Line Positioning", "req": "Starts at page center (4th space to the right) with 4-5 line spaces below text" }
+      ]
+    },
+    "view_7_my_documents": {
+      "path": "/documents",
+      "features": [
+        "Filter by status: All, Verified, Needs Review, Drafts",
+        "Filter by document type: Naval Letter, Memo, LOA, Endorsement, Appointment",
+        "Search by title, SSIC, recipient, or date",
+        "Row actions: Open in Editor, Export DOCX, Export PDF, Duplicate, Print, Archive"
+      ]
+    },
+    "view_8_reference_library": {
+      "path": "/references",
+      "features": [
+        "Searchable SECNAV M-5216.5 manual index",
+        "Quick reference tables: Margin rules, Date formats, Signature block templates, Capitalization guides",
+        "Downloadable official templates and reference guides"
+      ]
+    },
+    "view_9_settings": {
+      "path": "/settings",
+      "features": [
+        "Theme mode switcher (Dark Mode, Light Mode, High Contrast Mode)",
+        "Text size adjustment (Default, Large, Extra Large)",
+        "Reduced motion toggle",
+        "Default Command Letterhead preferences (Command Name, UIC, Default Sender Symbol, Default Office Code)",
+        "Default Signer Profile (Name, Rank, Billet, 'By direction' default)"
+      ]
+    }
+  },
+  "states_and_feedback": {
+    "loading": "Subtle gold-accented progress bar on masthead with skeleton pulse on document cards and paper preview skeleton; no disruptive full-screen spinners",
+    "empty_states": {
+      "my_documents": "Card with document illustration, clear copy ('No correspondence packages created yet'), and a primary button ('Create First Naval Letter')",
+      "ssic_finder": "Quick-search hint showing common starting codes (e.g. 5216, 1650, 1000) when search returns zero results",
+      "inspector_clean": "Green badge celebration: 'Zero formatting infractions. Document is 100% compliant with SECNAV M-5216.5.'"
+    },
+    "validation": {
+      "inline": "Immediate Red Pen alert tag beneath offending field with instant 'Apply SECNAV Fix' button",
+      "preserved_input": "Draft state continuously auto-saved to localStorage and backend with timestamp indicator ('Auto-saved at 14:32:05')"
+    }
+  },
+  "export_specifications": {
+    "docx_generation": {
+      "engine": "docx client-side & server-side generation",
+      "margin_top_inches": 1.0,
+      "margin_bottom_inches": 1.0,
+      "margin_left_inches": 1.0,
+      "margin_right_inches": 1.0,
+      "font_family": "Times New Roman",
+      "font_size_pt": 12,
+      "unbranded": true,
+      "strict_rule": "Exported DOCX files must contain zero references, footers, or watermarks from The Adjutant platform. Must open seamlessly in Microsoft Word 365 / Defense Information Systems Agency (DISA) approved environments."
+    },
+    "pdf_generation": {
+      "engine": "CSS Print styling / PDF export",
+      "pageSize": "LETTER",
+      "unbranded": true
+    }
+  }
+}

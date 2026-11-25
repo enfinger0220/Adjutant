@@ -1,0 +1,352 @@
+"""System B - deterministic formatting engine: structured document -> DOCX / PDF / TXT.
+No generative AI is involved here; every measurement comes from lib.knowledge RULES."""
+
+import io
+from xml.sax.saxutils import escape
+
+from docx import Document as Docx
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt
+
+ORDINALS = ["FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH", "SIXTH", "SEVENTH", "EIGHTH", "NINTH", "TENTH"]
+ID_INDENT_IN = 4.5   # identification symbols block, from left margin
+LABEL_TAB_IN = 0.75  # From:/To:/Subj: text column
+SIG_INDENT_IN = 3.25  # signature block begins at page center
+LEVEL_INDENT_IN = 0.25
+NUM_FORMATS = [("decimal", "%1."), ("lowerLetter", "%2."), ("decimal", "(%3)"), ("lowerLetter", "(%4)")]
+
+
+def _alpha(n: int) -> str:
+    s = ""
+    while n > 0:
+        n, r = divmod(n - 1, 26)
+        s = chr(97 + r) + s
+    return s
+
+
+def number_paragraphs(paragraphs: list[dict]) -> list[str]:
+    counters = [0, 0, 0, 0]
+    out = []
+    for p in paragraphs:
+        lvl = max(0, min(3, int(p.get("level", 0))))
+        counters[lvl] += 1
+        for i in range(lvl + 1, 4):
+            counters[i] = 0
+        n = counters[lvl]
+        out.append([f"{n}.", f"{_alpha(n)}.", f"({n})", f"({_alpha(n)})"][lvl])
+    return out
+
+
+def default_letterhead(d: dict) -> list[str]:
+    lines = [l for l in d.get("letterhead", []) if l.strip()]
+    if lines:
+        return lines
+    return ["UNITED STATES MARINE CORPS" if d.get("service") == "USMC" else "DEPARTMENT OF THE NAVY"]
+
+
+def header_blocks(d: dict):
+    """Ordered semantic blocks shared by every renderer."""
+    t = d["doc_type"]
+    blocks = []
+    uses_letterhead = t not in ("memo_mfr",)
+    if uses_letterhead:
+        blocks.append(("letterhead", default_letterhead(d)))
+    ident = [x for x in [d.get("ssic"), d.get("originator_code"), (f"Ser {d['serial']}" if d.get("serial") else ""), d.get("date")] if x]
+    if t == "memo_mfr":
+        ident = [x for x in [d.get("ssic"), d.get("date")] if x]
+    blocks.append(("ident", ident))
+    if t == "endorsement":
+        num = ORDINALS[min(int(d.get("endorsement_number", 1)), 10) - 1]
+        blocks.append(("line", f"{num} ENDORSEMENT on {d.get('basic_letter') or '[IDENTIFY BASIC LETTER]'}"))
+    if t == "memo_mfr":
+        blocks.append(("line", "MEMORANDUM FOR THE RECORD"))
+    if t == "memo_from_to":
+        blocks.append(("line", "MEMORANDUM"))
+    labeled = []
+    if t != "memo_mfr":
+        labeled.append(("From:", [d.get("sender") or "[CONFIRM ORIGINATOR]"]))
+        labeled.append(("To:", [d.get("recipient") or "[CONFIRM RECIPIENT]"]))
+        vias = [v for v in d.get("via", []) if v.strip()]
+        if vias:
+            labeled.append(("Via:", [f"({i + 1}) {v}" if len(vias) > 1 else v for i, v in enumerate(vias)]))
+    blocks.append(("labeled", labeled))
+    blocks.append(("labeled", [("Subj:", [(d.get("subject") or "[INSERT SUBJECT]").upper()])]))
+    refs = [r for r in d.get("references", []) if r.strip()]
+    encl = [e for e in d.get("enclosures", []) if e.strip()]
+    ref_enc = []
+    if refs:
+        ref_enc.append(("Ref:", [f"({_alpha(i + 1)}) {r}" for i, r in enumerate(refs)]))
+    if encl:
+        ref_enc.append(("Encl:", [f"({i + 1}) {e}" for i, e in enumerate(encl)]))
+    if ref_enc:
+        blocks.append(("labeled", ref_enc))
+    return blocks
+
+
+def signature_lines(d: dict) -> list[str]:
+    s = d.get("signature", {})
+    lines = [(s.get("name") or "[SIGNER NAME]").upper()]
+    if s.get("acting"):
+        lines.append("Acting")
+    if s.get("title"):
+        lines.append(s["title"])
+    if s.get("by_direction") and s.get("by_direction_confirmed"):
+        lines.append("By direction")
+    return lines
+
+
+# ---------------- DOCX ----------------
+
+def _add_numbering(docx) -> int:
+    numbering = docx.part.numbering_part.element
+    abstract_id, num_id = 90, 90
+    absn = OxmlElement("w:abstractNum")
+    absn.set(qn("w:abstractNumId"), str(abstract_id))
+    mlt = OxmlElement("w:multiLevelType")
+    mlt.set(qn("w:val"), "multilevel")
+    absn.append(mlt)
+    for i, (fmt, text) in enumerate(NUM_FORMATS):
+        lvl = OxmlElement("w:lvl")
+        lvl.set(qn("w:ilvl"), str(i))
+        for tag, val in (("w:start", "1"), ("w:numFmt", fmt), ("w:suff", "nothing"), ("w:lvlText", text + "  "), ("w:lvlJc", "left")):
+            el = OxmlElement(tag)
+            el.set(qn("w:val"), val)
+            lvl.append(el)
+        ppr = OxmlElement("w:pPr")
+        ind = OxmlElement("w:ind")
+        ind.set(qn("w:left"), "0")
+        ind.set(qn("w:firstLine"), str(int(i * LEVEL_INDENT_IN * 1440)))
+        ppr.append(ind)
+        lvl.append(ppr)
+        absn.append(lvl)
+    # abstractNum elements must precede num elements
+    first_num = numbering.find(qn("w:num"))
+    if first_num is not None:
+        first_num.addprevious(absn)
+    else:
+        numbering.append(absn)
+    num = OxmlElement("w:num")
+    num.set(qn("w:numId"), str(num_id))
+    ref = OxmlElement("w:abstractNumId")
+    ref.set(qn("w:val"), str(abstract_id))
+    num.append(ref)
+    numbering.append(num)
+    return num_id
+
+
+def _set_num(par, num_id: int, level: int):
+    ppr = par._p.get_or_add_pPr()
+    numpr = OxmlElement("w:numPr")
+    il = OxmlElement("w:ilvl")
+    il.set(qn("w:val"), str(level))
+    ni = OxmlElement("w:numId")
+    ni.set(qn("w:val"), str(num_id))
+    numpr.append(il)
+    numpr.append(ni)
+    ppr.append(numpr)
+
+
+def _page_field(par):
+    run = par.add_run()
+    for tag, attr in (("w:fldChar", "begin"), ("w:instrText", None), ("w:fldChar", "end")):
+        el = OxmlElement(tag)
+        if attr:
+            el.set(qn("w:fldCharType"), attr)
+        else:
+            el.set(qn("xml:space"), "preserve")
+            el.text = "PAGE"
+        run._r.append(el)
+
+
+def _labeled(docx, label: str, lines: list[str]):
+    for i, text in enumerate(lines):
+        p = docx.add_paragraph()
+        pf = p.paragraph_format
+        pf.left_indent = Inches(LABEL_TAB_IN)
+        pf.first_line_indent = Inches(-LABEL_TAB_IN)
+        pf.tab_stops.add_tab_stop(Inches(LABEL_TAB_IN))
+        p.add_run(f"{label if i == 0 else ''}\t{text}")
+
+
+def build_docx(d: dict) -> bytes:
+    docx = Docx()
+    sec = docx.sections[0]
+    sec.page_width, sec.page_height = Inches(8.5), Inches(11)
+    for side in ("top_margin", "bottom_margin", "left_margin", "right_margin"):
+        setattr(sec, side, Inches(1))
+    sec.header_distance = sec.footer_distance = Inches(0.5)
+    sec.different_first_page_header_footer = True
+    normal = docx.styles["Normal"]
+    normal.font.name = "Times New Roman"
+    normal.font.size = Pt(12)
+    normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Times New Roman")
+    normal.paragraph_format.space_after = Pt(0)
+    normal.paragraph_format.space_before = Pt(0)
+    normal.paragraph_format.line_spacing = 1.0
+    num_id = _add_numbering(docx)
+
+    # continuation-page header (subject) + page number, pages 2+
+    subj = (d.get("subject") or "[INSERT SUBJECT]").upper()
+    hp = sec.header.paragraphs[0]
+    hp.paragraph_format.left_indent = Inches(LABEL_TAB_IN)
+    hp.paragraph_format.first_line_indent = Inches(-LABEL_TAB_IN)
+    hp.paragraph_format.tab_stops.add_tab_stop(Inches(LABEL_TAB_IN))
+    hp.add_run(f"Subj:\t{subj}")
+    sec.header.add_paragraph()
+    fp = sec.footer.paragraphs[0]
+    fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    _page_field(fp)
+
+    first = True
+    for kind, payload in header_blocks(d):
+        if kind == "letterhead":
+            for i, line in enumerate(payload):
+                p = docx.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                r = p.add_run(line.upper())
+                r.font.size = Pt(10 if i == 0 else 8)
+                r.bold = i == 0
+            first = False
+            continue
+        if not first:
+            docx.add_paragraph()
+        first = False
+        if kind == "ident":
+            for line in payload:
+                p = docx.add_paragraph(line)
+                p.paragraph_format.left_indent = Inches(ID_INDENT_IN)
+        elif kind == "line":
+            docx.add_paragraph(payload)
+        elif kind == "labeled":
+            for label, lines in payload:
+                _labeled(docx, label, lines)
+
+    docx.add_paragraph()
+    paras = d.get("paragraphs", []) or [{"level": 0, "text": "[ADD BODY TEXT]"}]
+    for p in paras:
+        par = docx.add_paragraph(p.get("text", ""))
+        _set_num(par, num_id, max(0, min(3, int(p.get("level", 0)))))
+        par.paragraph_format.space_after = Pt(12)
+        par.paragraph_format.widow_control = True
+
+    for _ in range(3):
+        par = docx.add_paragraph()
+        par.paragraph_format.keep_with_next = True
+    sig = signature_lines(d)
+    for i, line in enumerate(sig):
+        p = docx.add_paragraph(line)
+        p.paragraph_format.left_indent = Inches(SIG_INDENT_IN)
+        p.paragraph_format.keep_with_next = i < len(sig) - 1
+
+    cc = [c for c in d.get("copy_to", []) if c.strip()]
+    if cc:
+        docx.add_paragraph()
+        docx.add_paragraph("Copy to:")
+        for c in cc:
+            docx.add_paragraph(c)
+    buf = io.BytesIO()
+    docx.save(buf)
+    return buf.getvalue()
+
+
+# ---------------- PDF ----------------
+
+def build_pdf(d: dict) -> bytes:
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import inch
+    from reportlab.platypus import KeepTogether, Paragraph as P, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    base = ParagraphStyle("base", fontName="Times-Roman", fontSize=12, leading=13.8)
+    lh = [ParagraphStyle("lh0", parent=base, fontName="Times-Bold", fontSize=10, leading=11.5, alignment=1),
+          ParagraphStyle("lh1", parent=base, fontSize=8, leading=9.5, alignment=1)]
+    ident = ParagraphStyle("id", parent=base, leftIndent=ID_INDENT_IN * inch)
+    sigst = ParagraphStyle("sig", parent=base, leftIndent=SIG_INDENT_IN * inch)
+    blank = Spacer(1, 13.8)
+    subj = escape((d.get("subject") or "[INSERT SUBJECT]").upper())
+    story = []
+
+    def labeled(rows):
+        data = []
+        for label, lines in rows:
+            for i, text in enumerate(lines):
+                data.append([P(label if i == 0 else "", base), P(escape(text), base)])
+        t = Table(data, colWidths=[LABEL_TAB_IN * inch, (6.5 - LABEL_TAB_IN) * inch])
+        t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                               ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                               ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        t.hAlign = "LEFT"
+        return t
+
+    first = True
+    for kind, payload in header_blocks(d):
+        if kind == "letterhead":
+            for i, line in enumerate(payload):
+                story.append(P(escape(line.upper()), lh[0 if i == 0 else 1]))
+            first = False
+            continue
+        if not first:
+            story.append(blank)
+        first = False
+        if kind == "ident":
+            story += [P(escape(x), ident) for x in payload]
+        elif kind == "line":
+            story.append(P(escape(payload), base))
+        elif kind == "labeled":
+            story.append(labeled(payload))
+    story.append(blank)
+    paras = d.get("paragraphs", []) or [{"level": 0, "text": "[ADD BODY TEXT]"}]
+    nums = number_paragraphs(paras)
+    for p, n in zip(paras, nums):
+        lvl = max(0, min(3, int(p.get("level", 0))))
+        st = ParagraphStyle(f"b{lvl}", parent=base, firstLineIndent=lvl * LEVEL_INDENT_IN * inch, spaceAfter=13.8)
+        story.append(P(f"{n}&nbsp;&nbsp;{escape(p.get('text', ''))}", st))
+    sig = [Spacer(1, 13.8 * 3)] + [P(escape(x), sigst) for x in signature_lines(d)]
+    story.append(KeepTogether(sig))
+    cc = [c for c in d.get("copy_to", []) if c.strip()]
+    if cc:
+        story += [blank, P("Copy to:", base)] + [P(escape(c), base) for c in cc]
+
+    def later(canvas, doc):
+        canvas.saveState()
+        canvas.setFont("Times-Roman", 12)
+        canvas.drawString(inch, 11 * inch - 0.75 * inch, "Subj:")
+        canvas.drawString(inch + LABEL_TAB_IN * inch, 11 * inch - 0.75 * inch, subj[:80])
+        canvas.drawCentredString(4.25 * inch, 0.5 * inch, str(doc.page))
+        canvas.restoreState()
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=inch, rightMargin=inch, topMargin=inch, bottomMargin=inch,
+                            title=d.get("title", "Correspondence"), author="")
+    doc.build(story, onLaterPages=later)
+    return buf.getvalue()
+
+
+# ---------------- TXT ----------------
+
+def build_txt(d: dict) -> str:
+    out = []
+    for kind, payload in header_blocks(d):
+        if kind == "letterhead":
+            out += [l.upper().center(66) for l in payload]
+        elif kind == "ident":
+            out.append("")
+            out += [" " * 45 + x for x in payload]
+        elif kind == "line":
+            out += ["", payload]
+        else:
+            out.append("")
+            for label, lines in payload:
+                for i, t in enumerate(lines):
+                    out.append(f"{(label if i == 0 else ''):<7}{t}")
+    out.append("")
+    paras = d.get("paragraphs", [])
+    for p, n in zip(paras, number_paragraphs(paras)):
+        out += [" " * (4 * int(p.get("level", 0))) + f"{n}  {p.get('text', '')}", ""]
+    out += ["", "", ""] + [" " * 33 + x for x in signature_lines(d)]
+    cc = [c for c in d.get("copy_to", []) if c.strip()]
+    if cc:
+        out += ["", "Copy to:"] + cc
+    return "\n".join(out) + "\n"

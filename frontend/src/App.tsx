@@ -1,11 +1,38 @@
-import { Routes, Route } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
+import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import AppShell from "@/components/AppShell";
 import Home from "@/pages/Home";
+import Builder from "@/pages/Builder";
+import Editor from "@/pages/Editor";
+import { Documents, Templates } from "@/pages/Workspace";
+import { Assistant, Inspector, Library } from "@/pages/Tools";
+import { Admin, AuthPage, Legal, Membership, MembershipSuccess, Settings, Status } from "@/pages/Account";
 
-// One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-    </Routes>
+    <ClerkAuthProvider>
+      <AppShell>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/create" element={<Builder />} />
+          <Route path="/editor" element={<Editor />} />
+          <Route path="/editor/:id" element={<Editor />} />
+          <Route path="/documents" element={<Documents />} />
+          <Route path="/templates" element={<Templates />} />
+          <Route path="/assistant" element={<Assistant />} />
+          <Route path="/inspector" element={<Inspector />} />
+          <Route path="/library" element={<Library />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/membership" element={<Membership />} />
+          <Route path="/membership/success" element={<MembershipSuccess />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/status" element={<Status />} />
+          <Route path="/legal/:page" element={<Legal />} />
+          <Route path="/sign-in/*" element={<AuthPage mode="in" />} />
+          <Route path="/sign-up/*" element={<AuthPage mode="up" />} />
+          <Route path="*" element={<Home />} />
+        </Routes>
+      </AppShell>
+    </ClerkAuthProvider>
   );
 }
