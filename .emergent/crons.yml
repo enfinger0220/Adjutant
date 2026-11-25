@@ -1,0 +1,8 @@
+crons:
+  - name: award-reminders
+    description: "Emails each member a weekly list of awards overdue or due within 30 days (Mondays 1300 UTC)"
+    cron: "0 13 * * 1"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/award-reminders"
+    method: POST
+    enabled: true

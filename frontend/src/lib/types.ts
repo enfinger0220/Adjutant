@@ -85,6 +85,12 @@ export interface AwardLimit {
   soa: boolean; soa_pages: number | null; rule: string; source: string;
 }
 export interface AwardCheck { chars: number; lines: number; soa_pages: number; ok: boolean; problems: string[] }
+export type TrackedAward = "loa" | AwardKind;
+export interface TrackedMarineIn { rank: string; name: string; unit: string; award: TrackedAward; end_of_tour: string; notes: string; status: "pending" | "submitted" }
+export interface DueItem extends TrackedMarineIn { id: string; doc_id: string; due_date: string; days_left: number; bucket: "overdue" | "due_soon" | "upcoming" | "submitted" }
+export interface TrackerSettings { lead_days: Record<TrackedAward, number>; weekly_email: boolean }
+export interface TrackerList { today: string; items: DueItem[]; settings: TrackerSettings }
+export interface TestEmailOut { sent: boolean; detail: string }
 export interface TalkingPoint { text: string; subs: string[] }
 export interface PointPaper { bottom_line: string; points: TalkingPoint[] }
 export interface PageCount { pages: number }

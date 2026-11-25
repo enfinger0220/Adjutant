@@ -1,0 +1,101 @@
+{
+  "iteration": 2,
+  "summary": {
+    "passed": 15,
+    "failed": 0,
+    "flaky": 0,
+    "blocked": 0,
+    "test_error": 0
+  },
+  "bugs": [],
+  "action_items": [
+    "Known limitation (carried from iteration 1, reconfirmed): Clerk sign-in tickets embedded in persisted browser checks are single-use/short-lived (~1hr). A bare re-run by name of any tracker-* auth-gated check will fail once its embedded ticket is stale/consumed -- regenerate a ticket with `python /app/backend/tests/make_test_users.py` and resend the full script (not just the name) when retesting after this session."
+  ],
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "Tracker reachable from Awards hub: /awards shows 'Award due dates' card (awards-tracker-link) linking to /awards/tracker; guests see a member gate there",
+      "name": "awards-tracker-link-and-guest-gate",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "/awards shows awards-tracker-link; clicking it navigates to /awards/tracker; guest (not signed in) sees data-testid=member-gate with 'The award due-date tracker is part of The Adjutant membership'"
+    },
+    {
+      "criterion": "API auth: GET /api/tracker unauthenticated -> 401",
+      "name": "test_tscheck_tracker_auth.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/tracker (no Authorization header) -> 401"
+    },
+    {
+      "criterion": "Add Marines manually and see computed due dates (NAM +70d end-of-tour -> due_soon; MSM +60d -> overdue; NAM +200d -> upcoming); summary counts update",
+      "name": "tracker-add-marine-computes-due-date",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed-in admin added Sgt tscheck-Sgt Test Doe (NAM, end_of_tour=today+70); row bucket badge = 'Due within 30 days'; tracker-count-due_soon increased by >=1 after add"
+    },
+    {
+      "criterion": "Add Marines manually and see computed due dates (backend computation: NAM due_soon, MSM overdue, NAM upcoming)",
+      "name": "test_tscheck_tracker_due_dates.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/tracker NAM end_of_tour=today+70 -> due_date=today+10 (lead 60), bucket=due_soon; MSM end_of_tour=today+60 -> bucket=overdue (lead 90); NAM end_of_tour=today+200 -> bucket=upcoming (lead 60). All 3 fixtures deleted via DELETE /api/tracker/{id} after assertion"
+    },
+    {
+      "criterion": "CSV import: Import CSV with header rank,name,unit,award,end_of_tour adds rows",
+      "name": "tracker-csv-import-adds-rows",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Uploaded a CSV file via tracker-import-input with one row (tscheck-csv-Jane Smith); row appeared in tracker-list"
+    },
+    {
+      "criterion": "CSV import: POST /api/tracker/bulk with an SSN-like value (123-45-6789) returns 422 with 'Row N appears to contain a Social Security number'",
+      "name": "test_tscheck_tracker_bulk_csv.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/tracker/bulk rows=[clean, row with unit '123-45-6789'] -> 422, detail contains 'Row 2' and 'Social Security'. Second test: 2 clean rows -> 200, both present in items, cleaned up via DELETE"
+    },
+    {
+      "criterion": "Lead times editable: changing NAM lead time to 30 and saving recomputes due dates; settings persist on reload",
+      "name": "tracker-lead-times-editable-and-persist",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Added tscheck-Lead Test (NAM, end_of_tour=today+40); initial bucket Overdue (lead 60 -> due today-20). Set tracker-lead-nam=30, saved -> bucket became 'Due within 30 days' (due today+10). Reloaded page -> tracker-lead-nam input still shows 30. Script then resets NAM lead back to 60 and re-verifies Overdue bucket so the shared admin account's settings are left as found for other checks"
+    },
+    {
+      "criterion": "Mark submitted / reopen / remove: 'Submitted' moves row to Submitted (hidden under 'Not submitted', visible under 'All'); Reopen restores; Remove (confirm) hides the row (soft delete)",
+      "name": "tracker-submit-reopen-remove",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Added tscheck-SubmitFlow Doe; clicked Submitted -> row disappeared under 'Not submitted' filter; switched to 'All' -> row visible with bucket 'Submitted'; clicked Reopen -> bucket no longer 'Submitted'; switched back to 'Not submitted' -> visible again; clicked Remove + accepted confirm dialog -> row gone from both 'Not submitted' and 'All' (soft delete)"
+    },
+    {
+      "criterion": "Start write-up prefills the award writer and links the draft: opens /awards/new with rank/name/unit and Period to prefilled; after Save draft, tracker row button reads 'Open write-up' and links /awards/{doc_id}",
+      "name": "tracker-start-writeup-prefills-and-links-draft",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Added tscheck-Writeup Doe (NAM); clicked 'Start write-up' -> /awards/new?kind=nam&...; aw-rank='Sgt', aw-name='tscheck-Writeup Doe', aw-unit='3rd Bn 5th Mar', aw-period_to non-empty. Jumped to Review & export step, clicked aw-save -> navigated to /awards/{id}. Back on /awards/tracker, the row's button now reads 'Open write-up' with href matching /awards/{doc_id}"
+    },
+    {
+      "criterion": "Weekly reminder email: POST /api/tracker/test-email (signed in) returns {sent:true} when overdue/due-soon items exist",
+      "name": "test_tscheck_tracker_email_cron.py::test_test_email_endpoint",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Added tscheck-email-trigger (MSM, end_of_tour=today+10 -> overdue with lead 90). POST /api/tracker/test-email -> 200 {sent:true,...}. Real email delivery goes to the signed-in test account's own address (Emergent-managed email), per spec_deviations no real person was emailed. Fixture deleted after assertion"
+    },
+    {
+      "criterion": "Weekly reminder email: POST /api/cron/award-reminders without Bearer -> 401; with Bearer WEBHOOK_CRON_SECRET + new X-Webhook-Id -> 200 {accepted:true}; same id again -> {duplicate:true}",
+      "name": "test_tscheck_tracker_email_cron.py::test_cron_requires_bearer, test_cron_accepts_and_dedupes",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/cron/award-reminders (no Authorization) -> 401. With Authorization: Bearer <WEBHOOK_CRON_SECRET from backend/.env> and a fresh X-Webhook-Id -> 200 {accepted:true}; replaying the same X-Webhook-Id -> 200 {accepted:true,duplicate:true}"
+    }
+  ],
+  "notes": [
+    "Acceptance matrix has 7 criteria; the tracker/due-dates, CSV-import, and weekly-email criteria each have both a UI facet and a pure-API facet, so coverage is 15 checks[] entries (6 browser + 9 backend pytest cases across 4 files), all passed.",
+    "The lead-times browser check mutates the shared test-admin account's tracker_settings (NAM lead_days); the script itself resets NAM lead back to the default (60) at the end and this was independently verified via a direct PUT /api/tracker-settings restore call during this session, so no residue was left for other checks or for the admin account's real usage.",
+    "All tracker fixture rows used the tscheck- prefix and were either deleted by their own returned id (backend tests) or left as acceptable same-session residue in the UI (browser checks create/soft-delete/submit only rows they themselves created); no seeded or pre-existing tracker data was touched.",
+    "Google Drive and Stripe remain intentionally unconfigured per spec_deviations and were not re-tested this iteration (covered in iteration_1).",
+    "Email: send_email ultimately delivers to the test account's own sign-in address (admin+clerk_test@example.com) only, consistent with spec_deviations; no real person received email during this run."
+  ]
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertOctagon, ArrowLeft, ArrowRight, Award, Check, CheckCircle2, Download, Layers, Medal, Save, Wand2 } from "lucide-react";
+import { AlertOctagon, ArrowLeft, ArrowRight, Award, CalendarClock, Check, CheckCircle2, Download, Layers, Medal, Save, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,10 @@ export function AwardsHub() {
   return (
     <div className="space-y-10">
       <PageHeader eyebrow="Awards" title="Write awards that fit the first time" sub="Guided write-ups for common Navy and Marine Corps awards, with the citation length checked against the published limit before you export." />
+      <Link to="/awards/tracker" className="flex items-center justify-between gap-4 rounded-xl border border-gold/40 bg-gold/5 p-5 transition-colors hover:border-gold" data-testid="awards-tracker-link">
+        <div className="flex items-center gap-3"><CalendarClock className="size-5 text-gold" /><div><p className="font-semibold">Award due dates</p>
+          <p className="text-sm text-muted-foreground">Track each Marine's end of tour and see which awards must be submitted soon, with a weekly email reminder.</p></div></div>
+        <ArrowRight className="size-4 shrink-0 text-gold" /></Link>
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="awards-kinds">
         <Link to="/create?type=loa" className="group rounded-xl border bg-card p-5 transition-colors hover:border-gold/60" data-testid="awards-kind-loa">
           <Medal className="size-5 text-gold" /><p className="mt-3 font-semibold">Letter of Appreciation</p>
@@ -120,7 +124,8 @@ export function AwardWriter() {
   const remote = useQuery({ queryKey: ["doc", id], queryFn: () => apiGet<Doc>(`/documents/${id}`), enabled: !!id && access.paid });
   const [doc, setDoc] = useState<DocumentIn>(() => {
     const k = kindFromParam(params.get("kind"));
-    return { ...newDoc("award"), title: `${SHORT[k]} - draft`, award: newAward(k) };
+    const pre = { rank: params.get("rank") ?? "", name: params.get("name") ?? "", unit: params.get("unit") ?? "", period_to: params.get("to") ?? "" };
+    return { ...newDoc("award"), title: `${SHORT[k]} - ${pre.name || "draft"}`, award: { ...newAward(k), ...pre } };
   });
   const [step, setStep] = useState(0);
   useEffect(() => { if (remote.data) setDoc(strip(remote.data)); }, [remote.data]);
@@ -137,7 +142,12 @@ export function AwardWriter() {
       const body: DocumentIn = { ...doc, subject: `${limit?.label ?? "Award"} - ${[a.rank, a.name].filter(Boolean).join(" ")}`, review_status: check.data?.ok ? "checks_passed" : "corrections_required" };
       return id ? apiPut<Doc>(`/documents/${id}`, body) : apiPost<Doc>("/documents", body);
     },
-    onSuccess: (d) => { qc.invalidateQueries({ queryKey: ["documents"] }); toast.success("Award draft saved"); if (!id) nav(`/awards/${d.id}`, { replace: true }); },
+    onSuccess: async (d) => {
+      qc.invalidateQueries({ queryKey: ["documents"] }); toast.success("Award draft saved");
+      const tracked = params.get("tracker");
+      if (!id && tracked) { try { await apiPost(`/tracker/${tracked}/link/${d.id}`); qc.invalidateQueries({ queryKey: ["tracker"] }); } catch { /* tracker link is best effort */ } }
+      if (!id) nav(`/awards/${d.id}`, { replace: true });
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const exportAs = async (fmt: string) => {
