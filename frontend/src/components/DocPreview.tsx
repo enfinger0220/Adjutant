@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { numberParagraphs, ORDINALS, refLetter, TYPE_META } from "@/lib/engine";
+import { ORDINALS, paraLabels, refLetter, TYPE_META } from "@/lib/engine";
 import type { DocumentIn } from "@/lib/types";
 
 // Highlights unresolved [PLACEHOLDERS] so they are never mistaken for completed facts.
@@ -19,9 +19,9 @@ function Labeled({ label, lines }: { label: string; lines: string[] }) {
 // Center panel: on-screen render of the same block order the server engine (lib/docgen.py) exports.
 export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?: number }) {
   const meta = TYPE_META[doc.doc_type];
-  const nums = numberParagraphs(doc.paragraphs);
+  const nums = paraLabels(doc);
   const letterhead = doc.letterhead.filter((l) => l.trim());
-  const ident = ["memo_mfr", "decision_paper", "info_paper"].includes(doc.doc_type) ? [doc.ssic, doc.date] : [doc.ssic, doc.originator_code, doc.serial ? `Ser ${doc.serial}` : "", doc.date];
+  const ident = ["memo_mfr", "decision_paper", "info_paper", "point_paper"].includes(doc.doc_type) ? [doc.ssic, doc.date] : [doc.ssic, doc.originator_code, doc.serial ? `Ser ${doc.serial}` : "", doc.date];
   const vias = doc.via.filter((v) => v.trim());
   const refs = doc.references.filter((r) => r.trim());
   const encl = doc.enclosures.filter((e) => e.trim());
@@ -37,7 +37,8 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
             ))}
           </div>
         )}
-        <div style={{ marginLeft: "4.5in", marginTop: meta.letterhead ? "1.15em" : 0 }} data-testid="preview-ident">
+        {/* Starts 2 in from the right edge of the page (SECNAV M-5216.5); a long line pushes the block left so it ends at the margin. */}
+        <div style={{ marginLeft: "auto", width: "fit-content", minWidth: "1in", marginTop: meta.letterhead ? "1.15em" : 0 }} data-testid="preview-ident">
           {ident.filter(Boolean).map((l, i) => <div key={i}>{l}</div>)}
         </div>
         {meta.endorsement && <p className="mt-[1.15em]"><T text={`${ORDINALS[doc.endorsement_number - 1]} ENDORSEMENT on ${doc.basic_letter || "[IDENTIFY BASIC LETTER]"}`} /></p>}
@@ -45,7 +46,7 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
         {meta.addressed && (
           <div className="mt-[1.15em]">
             <Labeled label="From:" lines={[doc.sender || "[CONFIRM ORIGINATOR]"]} />
-            <Labeled label={doc.doc_type === "decision_paper" || doc.doc_type === "info_paper" ? "For:" : "To:"} lines={[doc.recipient || "[CONFIRM RECIPIENT]"]} />
+            <Labeled label={["decision_paper", "info_paper", "point_paper"].includes(doc.doc_type) ? "For:" : "To:"} lines={[doc.recipient || "[CONFIRM RECIPIENT]"]} />
             {vias.length > 0 && <Labeled label="Via:" lines={vias.map((v, i) => (vias.length > 1 ? `(${i + 1}) ${v}` : v))} />}
           </div>
         )}

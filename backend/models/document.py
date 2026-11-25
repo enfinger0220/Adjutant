@@ -6,7 +6,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-DocType = Literal["naval_letter", "loa", "appointment", "memo_mfr", "memo_from_to", "endorsement", "decision_paper", "info_paper"]
+DocType = Literal["naval_letter", "loa", "appointment", "memo_mfr", "memo_from_to", "endorsement", "decision_paper", "info_paper", "point_paper", "award"]
+AwardKind = Literal["coc", "mast", "nam", "ncm", "msm"]
 ReviewStatus = Literal["draft", "missing_info", "corrections_required", "checks_passed", "ready_for_review", "user_reviewed"]
 
 
@@ -54,6 +55,31 @@ class InfoPaper(BaseModel):
     way_ahead: str = ""
 
 
+class TalkingPoint(BaseModel):
+    text: str = ""
+    subs: List[str] = Field(default_factory=list)
+
+
+class PointPaper(BaseModel):
+    bottom_line: str = ""
+    points: List[TalkingPoint] = Field(default_factory=list)
+
+
+class AwardInfo(BaseModel):
+    kind: AwardKind = "nam"
+    rank: str = ""
+    name: str = ""
+    pronoun: Literal["he", "she"] = "he"
+    unit: str = ""
+    billet: str = ""
+    period_from: str = ""
+    period_to: str = ""
+    occasion: str = ""
+    accomplishments: List[str] = Field(default_factory=list)
+    impact: str = ""
+    citation: str = ""
+
+
 class DocumentIn(BaseModel):
     doc_type: DocType = "naval_letter"
     title: str = "Untitled correspondence"
@@ -80,6 +106,8 @@ class DocumentIn(BaseModel):
     archived: bool = False
     decision: Optional[DecisionPaper] = None
     info: Optional[InfoPaper] = None
+    point: Optional[PointPaper] = None
+    award: Optional[AwardInfo] = None
 
 
 class Document(DocumentIn):
@@ -96,6 +124,32 @@ class DocumentVersion(BaseModel):
     saved_at: datetime
     title: str
     subject: str
+
+
+class AwardLimit(BaseModel):
+    kind: AwardKind
+    label: str
+    heading: str
+    chars: Optional[int] = None
+    lines: Optional[int] = None
+    caps: bool
+    landscape: bool
+    soa: bool
+    soa_pages: Optional[int] = None
+    rule: str
+    source: str
+
+
+class AwardCheck(BaseModel):
+    chars: int
+    lines: int
+    soa_pages: int
+    ok: bool
+    problems: List[str]
+
+
+class PageCount(BaseModel):
+    pages: int
 
 
 class ParsedText(BaseModel):

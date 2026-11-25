@@ -25,6 +25,8 @@ const QUESTIONS: Record<DocType, string[]> = {
   endorsement: ["Which letter are you endorsing?", "Comments you want to include (leave the recommendation to the endorser)"],
   decision_paper: [],
   info_paper: [],
+  point_paper: [],
+  award: [],
 };
 
 export default function Builder() {

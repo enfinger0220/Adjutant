@@ -26,6 +26,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     "payment_transactions": [IndexModel([("session_id", ASCENDING)], name="session_id", unique=True)],
     "rule_reviews": [IndexModel([("rule_id", ASCENDING)], name="rule_id", unique=True)],
     "audit_log": [IndexModel([("at", DESCENDING)], name="at")],
+    "drive_credentials": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
+    "drive_oauth_states": [IndexModel([("state", ASCENDING)], name="state", unique=True),
+                           IndexModel([("created_at", ASCENDING)], name="ttl", expireAfterSeconds=3600)],
     "corrections": [IndexModel([("created_at", DESCENDING)], name="created_at")],
 }
 

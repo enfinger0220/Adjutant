@@ -1,6 +1,6 @@
 // System B (client side): deterministic formatting engine + Red Pen inspector.
 // No generative AI is used anywhere in this file - it runs fully in the browser.
-import type { DecisionPaper, DocType, DocumentIn, InfoPaper, Paragraph, Profile } from "./types";
+import type { AwardInfo, AwardKind, DecisionPaper, DocType, DocumentIn, InfoPaper, Paragraph, PointPaper, Profile } from "./types";
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -38,10 +38,16 @@ export const TYPE_META: Record<DocType, TypeMeta> = {
   info_paper: { label: "Information Paper", short: "Information Paper", subject: "", ssic: "", authority: "Command-specific format - verify with your staff secretariat",
     addressed: true, letterhead: false, endorsement: false, heading: "INFORMATION PAPER", blurb: "Brief a leader on a topic: purpose, key points, discussion and way ahead. No decision requested.",
     starter: [] },
+  point_paper: { label: "Point Paper", short: "Point Paper", subject: "", ssic: "", authority: "Command-specific format - verify with your staff secretariat",
+    addressed: true, letterhead: false, endorsement: false, heading: "POINT PAPER", blurb: "Bottom line plus short bullet talking points to carry into a brief.",
+    starter: [] },
+  award: { label: "Award write-up", short: "Award", subject: "", ssic: "", authority: "SECNAV M-1650.1; MARADMIN 093/25; command awards order",
+    addressed: false, letterhead: false, endorsement: false, blurb: "Cert Comm, Meritorious Mast, NAM, NCM or MSM: summary of action and citation within length limits.",
+    starter: [] },
 };
 
 /** Document types built in their own guided page instead of the general builder/editor. */
-export const GUIDED_PATH: Partial<Record<DocType, string>> = { decision_paper: "/decision", info_paper: "/info-paper" };
+export const GUIDED_PATH: Partial<Record<DocType, string>> = { decision_paper: "/decision", info_paper: "/info-paper", point_paper: "/point-paper", award: "/awards" };
 
 export function newDoc(type: DocType, profile?: Partial<Profile>): DocumentIn {
   const m = TYPE_META[type];
@@ -55,6 +61,8 @@ export function newDoc(type: DocType, profile?: Partial<Profile>): DocumentIn {
     copy_to: [], endorsement_number: 1, basic_letter: "", review_status: "draft", tags: [], favorite: false, archived: false,
     decision: type === "decision_paper" ? newDecision() : null,
     info: type === "info_paper" ? newInfo() : null,
+    point: type === "point_paper" ? newPoint() : null,
+    award: type === "award" ? newAward("nam") : null,
   };
 }
 
@@ -164,6 +172,12 @@ export function inspect(d: DocumentIn): Inspection {
     check("Regulatory", dp.alternatives.filter((a) => a.title.trim()).length < 2 && { id: "dp-alts", rule: "STAFF", category: "Regulatory", severity: "warning", title: "Fewer than two named alternatives", location: "Alternatives", why: "Decision-makers expect at least two options to compare." });
     check("Regulatory", !dp.decision_required.trim() && { id: "dp-decision", rule: "STAFF", category: "Regulatory", severity: "warning", title: "Decision required is not stated", location: "Purpose", why: "State exactly what you need the decision-maker to decide (BLUF)." });
   }
+  if (d.doc_type === "point_paper" && d.point) {
+    const pp = d.point;
+    check("Regulatory", !pp.bottom_line.trim() && { id: "pp-bluf", rule: "STAFF", category: "Regulatory", severity: "error", title: "Bottom line is missing", location: "Bottom line", why: "Lead with the one sentence the leader must take away." });
+    check("Regulatory", pp.points.filter((p) => p.text.trim()).length < 2 && { id: "pp-points", rule: "STAFF", category: "Regulatory", severity: "warning", title: "Fewer than two talking points", location: "Talking points", why: "A point paper normally carries two or more talking points." });
+    check("Writing", pp.points.some((p) => p.text.split(/\s+/).length > 30) && { id: "pp-long", rule: "STAFF", category: "Writing", severity: "info", title: "A talking point is over 30 words", location: "Talking points", why: "Talking points are short fragments you speak from, not paragraphs." });
+  }
   if (d.doc_type === "info_paper" && d.info) {
     const ip = d.info;
     check("Regulatory", !ip.purpose.trim() && { id: "ip-purpose", rule: "STAFF", category: "Regulatory", severity: "error", title: "Purpose is not stated", location: "Purpose", why: "Open with one sentence saying what the leader is being informed about (BLUF)." });
@@ -261,6 +275,8 @@ export function classifyLocally(text: string): LocalRec {
     return { type: "loa", reason: "\"LOA\" has several meanings.", ambiguous: { term: "LOA", options: [
       { label: "Letter of Appreciation", type: "loa" }, { label: "Letter of Appointment", type: "appointment" },
       { label: "Letter of Authorization", type: "naval_letter" }, { label: "Letter of Agreement", type: "naval_letter" }, { label: "Line of Accounting (not a letter)", type: null }] } };
+  if (/\b(nam|ncm|msm|cert ?comm?|certificate of commendation|meritorious mast|achievement medal|commendation medal|meritorious service medal|award write.?up|citation)\b/.test(t)) return { type: "award", reason: "You described writing an award." };
+  if (/point paper|talking points/.test(t)) return { type: "point_paper", reason: "You described short talking points for a brief." };
   if (/info(rmation)? paper|inform (my|the) (commander|co|leadership)|update (my|the) (commander|co) on/.test(t)) return { type: "info_paper", reason: "You described briefing a leader without asking for a decision." };
   if (/decision paper|recommend a decision|brief my (commander|co)|need .* to decide/.test(t)) return { type: "decision_paper", reason: "You described asking a leader to decide among options." };
   if (/apprecia|recogni|thank|volunteer/.test(t)) return { type: "loa", reason: "You described recognizing someone's contribution." };
@@ -308,6 +324,54 @@ export function composeDecision(dp: DecisionPaper): Paragraph[] {
   section("RECOMMENDATION", [dp.recommendation.trim() || "[STATE RECOMMENDED ALTERNATIVE AND WHY]", dp.decision_date && `Decision requested by ${dp.decision_date}.`].filter(Boolean).join(" "));
   return out;
 }
+
+// ---------------- Award citation composition (deterministic starter wording) ----------------
+export const newAward = (kind: AwardKind): AwardInfo => ({
+  kind, rank: "", name: "", pronoun: "he", unit: "", billet: "", period_from: "", period_to: "", occasion: "", accomplishments: ["", ""], impact: "", citation: "",
+});
+
+const OPENERS: Record<AwardKind, string> = {
+  coc: "For outstanding performance of duty while serving as",
+  mast: "For meritorious performance of duty while serving as",
+  nam: "For professional achievement in the superior performance of {his} duties while serving as",
+  ncm: "For meritorious service while serving as",
+  msm: "For outstanding meritorious service while serving as",
+};
+
+/** Builds starter citation wording from the member's own entries. Placeholders mark anything missing. */
+export function composeCitation(a: AwardInfo, service: "USMC" | "USN"): string {
+  const his = a.pronoun === "she" ? "her" : "his";
+  const him = a.pronoun === "she" ? "her" : "him";
+  const last = a.name.trim().split(/\s+/).pop() || "[LAST NAME]";
+  const who = `${a.rank.trim() || "[RANK]"} ${last}`;
+  const period = a.period_from || a.period_to ? ` from ${a.period_from || "[START DATE]"} to ${a.period_to || "[END DATE]"}` : " [FROM DATE TO DATE]";
+  const facts = a.accomplishments.map((x) => x.trim()).filter(Boolean).map((x) => (/[.!]$/.test(x) ? x : `${x}.`));
+  const great = a.kind === "ncm" || a.kind === "msm" ? "great " : "";
+  const svc = service === "USMC" ? "the Marine Corps and the United States Naval Service" : "the United States Naval Service";
+  return [
+    `${OPENERS[a.kind].replace("{his}", his)} ${a.billet.trim() || "[BILLET]"}, ${a.unit.trim() || "[UNIT]"},${period}.`,
+    ...(facts.length ? facts : ["[DESCRIBE VERIFIED ACCOMPLISHMENTS AND THEIR IMPACT]"]),
+    a.impact.trim() ? (/[.!]$/.test(a.impact.trim()) ? a.impact.trim() : `${a.impact.trim()}.`) : "",
+    `${who}'s initiative, perseverance, and total dedication to duty reflected ${great}credit upon ${him}self and upheld the highest traditions of ${svc}.`,
+  ].filter(Boolean).join(" ");
+}
+
+// ---------------- Point paper composition (deterministic, bulleted) ----------------
+export const newPoint = (): PointPaper => ({ bottom_line: "", points: [{ text: "", subs: [] }, { text: "", subs: [] }] });
+
+export function composePoint(pp: PointPaper): Paragraph[] {
+  const out: Paragraph[] = [{ id: uid(), level: 0, text: `BOTTOM LINE: ${pp.bottom_line.trim() || "[STATE THE ONE-SENTENCE TAKEAWAY]"}` }];
+  pp.points.filter((p) => p.text.trim()).forEach((p) => {
+    out.push({ id: uid(), level: 0, text: p.text.trim() });
+    p.subs.map((s) => s.trim()).filter(Boolean).forEach((s) => out.push({ id: uid(), level: 1, text: s }));
+  });
+  return out;
+}
+
+const BULLETS = ["\u2022", "\u2013", "o", "-"];
+/** Paragraph labels exactly as exported: bullets for point papers, 1. a. (1) (a) otherwise. */
+export const paraLabels = (d: Pick<DocumentIn, "doc_type" | "paragraphs">) =>
+  d.doc_type === "point_paper" ? d.paragraphs.map((p) => BULLETS[Math.max(0, Math.min(3, p.level))]) : numberParagraphs(d.paragraphs);
 
 // ---------------- Information paper composition (deterministic) ----------------
 export const newInfo = (): InfoPaper => ({ purpose: "", key_points: ["", ""], discussion: "", way_ahead: "" });

@@ -11,6 +11,7 @@ import { Hint, SignatureSection, SsicPicker } from "@/components/DocFields";
 import { RedPen } from "@/components/Panels";
 import { MemberGate } from "@/components/AppShell";
 import { Area, Lines, strip } from "@/pages/Decision";
+import { confirmLength, DriveSave, OnePageNotice, usePageCount } from "@/components/StaffPaper";
 import { apiBlob, apiGet, apiPost, apiPut, downloadBlob, errorMessage } from "@/lib/api";
 import { composeInfo, inspect, newDoc, newInfo, statusFromInspection } from "@/lib/engine";
 import { useAccess } from "@/lib/store";
@@ -36,6 +37,7 @@ export default function InfoPaperPage() {
   const setIp = (p: Partial<InfoPaper>) => { const next = { ...ip, ...p }; setDoc((d) => ({ ...d, info: next, paragraphs: composeInfo(next) })); };
   const patch = (p: Partial<DocumentIn>) => setDoc((d) => ({ ...d, ...p }));
   const report = inspect(doc);
+  const pages = usePageCount(doc, step === 6).data?.pages;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -46,6 +48,7 @@ export default function InfoPaperPage() {
     onError: (e) => toast.error(errorMessage(e)),
   });
   const exportAs = async (fmt: string) => {
+    if (!confirmLength(pages)) return;
     try {
       const d = await save.mutateAsync();
       downloadBlob(await apiBlob(`/documents/${d.id}/export/${fmt}`), `${doc.title.replace(/[^A-Za-z0-9_-]+/g, "_")}.${fmt}`);
@@ -86,13 +89,15 @@ export default function InfoPaperPage() {
     { title: "Prepared by", ask: "Who prepared the paper?", body: <SignatureSection doc={doc} patch={patch} /> },
     { title: "Review & export", ask: "Review the checks, then save or export.", body: (
       <div className="space-y-4">
+        <OnePageNotice pages={pages} />
         <RedPen doc={doc} onChange={setDoc} />
         <MemberGate feature="Saving and exporting information papers">
-          <div className="flex flex-wrap gap-2">
+          <div className="space-y-3"><div className="flex flex-wrap gap-2">
             <Button onClick={() => save.mutate()} disabled={save.isPending} data-testid="ip-save"><Save /> Save</Button>
             <Button variant="outline" onClick={() => exportAs("docx")} data-testid="ip-export-docx"><Download /> Word (.docx)</Button>
             <Button variant="outline" onClick={() => exportAs("pdf")} data-testid="ip-export-pdf"><Download /> PDF</Button>
           </div>
+          <DriveSave save={() => save.mutateAsync()} pages={pages} testid="ip" /></div>
         </MemberGate>
       </div>) },
   ];

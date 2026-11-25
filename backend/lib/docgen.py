@@ -11,10 +11,21 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
 ORDINALS = ["FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH", "SIXTH", "SEVENTH", "EIGHTH", "NINTH", "TENTH"]
-ID_INDENT_IN = 4.5   # identification symbols block, from left margin
+ID_MAX_INDENT_IN = 5.5  # identification symbols start at least 2 in from the right edge (6.5 in text width - 1 in)
+TEXT_WIDTH_IN = 6.5
+
+
+def ident_indent(lines: list[str]) -> float:
+    """Left indent (from the left margin) of the identification-symbols block: start 2 in from the right
+    edge of the page; if the longest line would run past the right margin, move the block left so it ends there."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    widest = max((stringWidth(x, "Times-Roman", 12) / 72 for x in lines), default=0)
+    return round(max(0.0, min(ID_MAX_INDENT_IN, TEXT_WIDTH_IN - widest - 0.05)), 2)
 LABEL_TAB_IN = 0.75  # From:/To:/Subj: text column
 SIG_INDENT_IN = 3.25  # signature block begins at page center
 LEVEL_INDENT_IN = 0.25
+BULLETS = ["\u2022", "\u2013", "o", "-"]  # point papers use bullets, not paragraph numbers
+STAFF_PAPERS = ("decision_paper", "info_paper", "point_paper")
 NUM_FORMATS = [("decimal", "%1."), ("lowerLetter", "%2."), ("decimal", "(%3)"), ("lowerLetter", "(%4)")]
 
 
@@ -39,6 +50,12 @@ def number_paragraphs(paragraphs: list[dict]) -> list[str]:
     return out
 
 
+def para_labels(d: dict, paragraphs: list[dict]) -> list[str]:
+    if d.get("doc_type") == "point_paper":
+        return [BULLETS[max(0, min(3, int(p.get("level", 0))))] for p in paragraphs]
+    return number_paragraphs(paragraphs)
+
+
 def default_letterhead(d: dict) -> list[str]:
     lines = [l for l in d.get("letterhead", []) if l.strip()]
     if lines:
@@ -50,17 +67,19 @@ def header_blocks(d: dict):
     """Ordered semantic blocks shared by every renderer."""
     t = d["doc_type"]
     blocks = []
-    uses_letterhead = t not in ("memo_mfr", "decision_paper", "info_paper")
+    uses_letterhead = t != "memo_mfr" and t not in STAFF_PAPERS
     if uses_letterhead:
         blocks.append(("letterhead", default_letterhead(d)))
     ident = [x for x in [d.get("ssic"), d.get("originator_code"), (f"Ser {d['serial']}" if d.get("serial") else ""), d.get("date")] if x]
-    if t in ("memo_mfr", "decision_paper", "info_paper"):
+    if t == "memo_mfr" or t in STAFF_PAPERS:
         ident = [x for x in [d.get("ssic"), d.get("date")] if x]
     blocks.append(("ident", ident))
     if t == "decision_paper":
         blocks.append(("line", "DECISION PAPER"))
     if t == "info_paper":
         blocks.append(("line", "INFORMATION PAPER"))
+    if t == "point_paper":
+        blocks.append(("line", "POINT PAPER"))
     if t == "endorsement":
         num = ORDINALS[min(int(d.get("endorsement_number", 1)), 10) - 1]
         blocks.append(("line", f"{num} ENDORSEMENT on {d.get('basic_letter') or '[IDENTIFY BASIC LETTER]'}"))
@@ -71,7 +90,7 @@ def header_blocks(d: dict):
     labeled = []
     if t != "memo_mfr":
         labeled.append(("From:", [d.get("sender") or "[CONFIRM ORIGINATOR]"]))
-        labeled.append(("For:" if t in ("decision_paper", "info_paper") else "To:", [d.get("recipient") or "[CONFIRM RECIPIENT]"]))
+        labeled.append(("For:" if t in STAFF_PAPERS else "To:", [d.get("recipient") or "[CONFIRM RECIPIENT]"]))
         vias = [v for v in d.get("via", []) if v.strip()]
         if vias:
             labeled.append(("Via:", [f"({i + 1}) {v}" if len(vias) > 1 else v for i, v in enumerate(vias)]))
@@ -180,6 +199,9 @@ def _labeled(docx, label: str, lines: list[str]):
 
 
 def build_docx(d: dict) -> bytes:
+    if d.get("doc_type") == "award" and d.get("award"):
+        from lib.awards import build_award_docx
+        return build_award_docx(d)
     docx = Docx()
     sec = docx.sections[0]
     sec.page_width, sec.page_height = Inches(8.5), Inches(11)
@@ -225,7 +247,7 @@ def build_docx(d: dict) -> bytes:
         if kind == "ident":
             for line in payload:
                 p = docx.add_paragraph(line)
-                p.paragraph_format.left_indent = Inches(ID_INDENT_IN)
+                p.paragraph_format.left_indent = Inches(ident_indent(payload))
         elif kind == "line":
             docx.add_paragraph(payload)
         elif kind == "labeled":
@@ -234,9 +256,15 @@ def build_docx(d: dict) -> bytes:
 
     docx.add_paragraph()
     paras = d.get("paragraphs", []) or [{"level": 0, "text": "[ADD BODY TEXT]"}]
-    for p in paras:
-        par = docx.add_paragraph(p.get("text", ""))
-        _set_num(par, num_id, max(0, min(3, int(p.get("level", 0)))))
+    bullets = d.get("doc_type") == "point_paper"
+    for p, label in zip(paras, para_labels(d, paras)):
+        lvl = max(0, min(3, int(p.get("level", 0))))
+        if bullets:
+            par = docx.add_paragraph(f"{label}  {p.get('text', '')}")
+            par.paragraph_format.left_indent = Inches(LEVEL_INDENT_IN * lvl)
+        else:
+            par = docx.add_paragraph(p.get("text", ""))
+            _set_num(par, num_id, lvl)
         par.paragraph_format.space_after = Pt(12)
         par.paragraph_format.widow_control = True
 
@@ -267,6 +295,9 @@ def build_docx(d: dict) -> bytes:
 # ---------------- PDF ----------------
 
 def build_pdf(d: dict) -> bytes:
+    if d.get("doc_type") == "award" and d.get("award"):
+        from lib.awards import build_award_pdf
+        return build_award_pdf(d)
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import inch
@@ -275,7 +306,6 @@ def build_pdf(d: dict) -> bytes:
     base = ParagraphStyle("base", fontName="Times-Roman", fontSize=12, leading=13.8)
     lh = [ParagraphStyle("lh0", parent=base, fontName="Times-Bold", fontSize=10, leading=11.5, alignment=1),
           ParagraphStyle("lh1", parent=base, fontSize=8, leading=9.5, alignment=1)]
-    ident = ParagraphStyle("id", parent=base, leftIndent=ID_INDENT_IN * inch)
     sigst = ParagraphStyle("sig", parent=base, leftIndent=SIG_INDENT_IN * inch)
     blank = Spacer(1, 13.8)
     subj = escape((d.get("subject") or "[INSERT SUBJECT]").upper())
@@ -304,6 +334,7 @@ def build_pdf(d: dict) -> bytes:
             story.append(blank)
         first = False
         if kind == "ident":
+            ident = ParagraphStyle("id", parent=base, leftIndent=ident_indent(payload) * inch)
             story += [P(escape(x), ident) for x in payload]
         elif kind == "line":
             story.append(P(escape(payload), base))
@@ -311,7 +342,7 @@ def build_pdf(d: dict) -> bytes:
             story.append(labeled(payload))
     story.append(blank)
     paras = d.get("paragraphs", []) or [{"level": 0, "text": "[ADD BODY TEXT]"}]
-    nums = number_paragraphs(paras)
+    nums = para_labels(d, paras)
     for p, n in zip(paras, nums):
         lvl = max(0, min(3, int(p.get("level", 0))))
         st = ParagraphStyle(f"b{lvl}", parent=base, firstLineIndent=lvl * LEVEL_INDENT_IN * inch, spaceAfter=13.8)
@@ -340,6 +371,12 @@ def build_pdf(d: dict) -> bytes:
     return buf.getvalue()
 
 
+def pdf_page_count(d: dict) -> int:
+    """Pages the exported PDF will occupy (used for one-page staff paper limits)."""
+    import re
+    return len(re.findall(rb"/Type /Page\b(?!s)", build_pdf(d)))
+
+
 # ---------------- TXT ----------------
 
 def build_txt(d: dict) -> str:
@@ -359,7 +396,7 @@ def build_txt(d: dict) -> str:
                     out.append(f"{(label if i == 0 else ''):<7}{t}")
     out.append("")
     paras = d.get("paragraphs", [])
-    for p, n in zip(paras, number_paragraphs(paras)):
+    for p, n in zip(paras, para_labels(d, paras)):
         out += [" " * (4 * int(p.get("level", 0))) + f"{n}  {p.get('text', '')}", ""]
     out += ["", "", ""] + [" " * 33 + x for x in signature_lines(d)]
     for line in decision_lines(d):

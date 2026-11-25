@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, ClipboardCheck, Layers, Info, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Layers, Info, ListChecks, Award, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,8 @@ const ACTIONS: { title: string; code: string; to: string; icon: typeof FileText;
   { title: "Generate an Appointment Letter", code: "Additional duties", to: "/create?type=appointment", icon: UserCheck, id: "appointment" },
   { title: "Create a Decision Paper", code: "Staff Officer Center", to: "/decision", icon: ClipboardCheck, id: "decision" },
   { title: "Create an Information Paper", code: "Staff Officer Center", to: "/info-paper", icon: Info, id: "info-paper" },
+  { title: "Create a Point Paper", code: "Talking points", to: "/point-paper", icon: ListChecks, id: "point-paper" },
+  { title: "Write an Award", code: "NAM · NCM · Cert Comm", to: "/awards", icon: Award, id: "awards" },
   { title: "Bulk Letters of Appreciation", code: "CSV to ZIP", to: "/bulk", icon: Layers, id: "bulk" },
   { title: "Upload and Fix a Document", code: "The Red Pen", to: "/inspector", icon: FileSignature, id: "repair" },
   { title: "Ask the AI Adjutant", code: "Gemini 3 Flash", to: "/assistant", icon: Bot, id: "assistant" },

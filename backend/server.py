@@ -13,7 +13,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 from lib.db import client, db, ensure_indexes  # noqa: E402
 from clerk_auth import clerk_router  # noqa: E402
-from routers import ai, billing, bulk, core, documents  # noqa: E402
+from routers import ai, billing, awards, bulk, core, documents, drive  # noqa: E402
 
 
 @asynccontextmanager
@@ -40,6 +40,8 @@ api_router.include_router(documents.router)
 api_router.include_router(ai.router)
 api_router.include_router(billing.router)
 api_router.include_router(bulk.router)
+api_router.include_router(drive.router)
+api_router.include_router(awards.router)
 
 app.add_middleware(
     CORSMiddleware,

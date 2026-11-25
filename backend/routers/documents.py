@@ -8,9 +8,10 @@ from fastapi.responses import Response
 
 from lib.account import current_member, require_paid
 from lib.db import db
-from lib.docgen import build_docx, build_pdf, build_txt
+from lib.docgen import build_docx, build_pdf, build_txt, pdf_page_count
+from lib.awards import require_award_fits
 from lib.knowledge import KB_VERSION
-from models.document import Document, DocumentIn, DocumentVersion, ParsedText
+from models.document import Document, DocumentIn, DocumentVersion, PageCount, ParsedText
 
 router = APIRouter()
 MAX_UPLOAD = 5 * 1024 * 1024
@@ -34,6 +35,12 @@ async def create_document(body: DocumentIn, member: dict = Depends(require_paid)
     doc = Document(**body.model_dump(), user_id=member["user_id"], kb_version=KB_VERSION)
     await db.documents.insert_one(doc.model_dump())
     return doc
+
+
+@router.post("/documents/page-count", response_model=PageCount)
+async def page_count(body: DocumentIn):
+    """Render the draft exactly as the PDF export would and report its page count."""
+    return PageCount(pages=pdf_page_count(body.model_dump()))
 
 
 @router.get("/documents/{doc_id}", response_model=Document)
@@ -87,6 +94,7 @@ async def restore_version(doc_id: str, version: int, member: dict = Depends(requ
 @router.get("/documents/{doc_id}/export/{fmt}")
 async def export_document(doc_id: str, fmt: str, member: dict = Depends(require_paid)):
     doc = await _get_owned(doc_id, member)
+    require_award_fits(doc)
     safe = re.sub(r"[^A-Za-z0-9_-]+", "_", doc["title"])[:60] or "document"
     if fmt == "docx":
         return Response(build_docx(doc), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",

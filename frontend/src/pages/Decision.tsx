@@ -11,13 +11,14 @@ import DocPreview from "@/components/DocPreview";
 import { Hint, SignatureSection, SsicPicker } from "@/components/DocFields";
 import { RedPen } from "@/components/Panels";
 import { MemberGate } from "@/components/AppShell";
+import { DriveSave } from "@/components/StaffPaper";
 import { apiBlob, apiGet, apiPost, apiPut, downloadBlob, errorMessage } from "@/lib/api";
 import { composeDecision, inspect, newDoc, sensitiveScan, statusFromInspection } from "@/lib/engine";
 import { useAccess } from "@/lib/store";
 import type { Alternative, DecisionPaper, Doc, DocumentIn, RewriteOut } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function Polish({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
+function Polish({ value, onChange, id, mode }: { value: string; onChange: (v: string) => void; id: string; mode?: string }) {
   const access = useAccess();
   const [busy, setBusy] = useState(false);
   if (!access.paid || !value.trim()) return null;
@@ -26,17 +27,17 @@ function Polish({ value, onChange, id }: { value: string; onChange: (v: string) 
       if (sensitiveScan(value).length) { toast.error("Remove sensitive information first."); return; }
       setBusy(true);
       try {
-        const r = await apiPost<RewriteOut>("/ai/rewrite", { text: value, mode: "Concise, professional staff-paper wording. Keep every fact, number and name; add nothing." });
+        const r = await apiPost<RewriteOut>("/ai/rewrite", { text: value, mode: mode ?? "Concise, professional staff-paper wording. Keep every fact, number and name; add nothing." });
         if (window.confirm(`Proposed wording:\n\n${r.revised}\n\n${r.explanation}\n\nAccept this change?`)) onChange(r.revised);
       } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
     }}>{busy ? <Loader2 className="animate-spin" /> : <Wand2 />} Polish wording</Button>
   );
 }
 
-export function Area({ label, id, value, onChange, hint, rows = 3 }: { label: string; id: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number }) {
+export function Area({ label, id, value, onChange, hint, rows = 3, mode }: { label: string; id: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number; mode?: string }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between"><Label htmlFor={id} className="text-xs uppercase tracking-wide text-muted-foreground">{label}</Label><Polish id={id} value={value} onChange={onChange} /></div>
+      <div className="flex items-center justify-between"><Label htmlFor={id} className="text-xs uppercase tracking-wide text-muted-foreground">{label}</Label><Polish id={id} value={value} onChange={onChange} mode={mode} /></div>
       <Textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} data-testid={`dp-${id}`} />
       {hint && <Hint>{hint}</Hint>}
     </div>
@@ -151,11 +152,12 @@ export default function Decision() {
       <div className="space-y-4">
         <RedPen doc={doc} onChange={setDoc} />
         <MemberGate feature="Saving and exporting decision papers">
-          <div className="flex flex-wrap gap-2">
+          <div className="space-y-3"><div className="flex flex-wrap gap-2">
             <Button onClick={() => save.mutate()} disabled={save.isPending} data-testid="dp-save"><Save /> Save</Button>
             <Button variant="outline" onClick={() => exportAs("docx")} data-testid="dp-export-docx"><Download /> Word (.docx)</Button>
             <Button variant="outline" onClick={() => exportAs("pdf")} data-testid="dp-export-pdf"><Download /> PDF</Button>
           </div>
+          <DriveSave save={() => save.mutateAsync()} testid="dp" /></div>
         </MemberGate>
       </div>) },
   ];

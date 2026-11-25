@@ -16,6 +16,7 @@ const NAV = [
   { to: "/documents", label: "My Documents", id: "documents" },
   { to: "/templates", label: "Templates", id: "templates" },
   { to: "/assistant", label: "AI Assistant", id: "assistant" },
+  { to: "/awards", label: "Awards", id: "awards" },
   { to: "/inspector", label: "Formatting Inspector", id: "inspector" },
   { to: "/library", label: "Reference Library", id: "library" },
   { to: "/settings", label: "Settings", id: "settings" },

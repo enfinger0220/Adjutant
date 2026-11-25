@@ -1,0 +1,113 @@
+{
+  "iteration": 1,
+  "summary": {
+    "passed": 19,
+    "failed": 0,
+    "flaky": 0,
+    "blocked": 0,
+    "test_error": 0
+  },
+  "bugs": [],
+  "action_items": [],
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "GET /api/awards/limits returns 5 entries with limits/sources",
+      "name": "test_tscheck_awards_limits.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/awards/limits -> 200, 5 kinds {coc,mast,nam,ncm,msm}, each has rule+source"
+    },
+    {
+      "criterion": "Awards space reachable from top nav 'Awards' and home card; shows LOA, Bulk LOA, 5 award cards; signed-in admin sees 'Your award drafts'",
+      "name": "awards-hub-shows-cards-and-drafts",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed in via Clerk ticket, clicked nav 'Awards', /awards shows LOA, Bulk Letters of Appreciation, and Commendation/Mast/Achievement Medal/Commendation Medal/Meritorious Service Medal cards; 'draft' section text present for signed-in admin"
+    },
+    {
+      "criterion": "Awards space reachable via public ingress URL (integration sanity)",
+      "name": "awards-hub-public-preview",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Via https://mil-correspondence--481rhy9k.preview.emergentagent.com/awards all 7 award/LOA/bulk testids visible"
+    },
+    {
+      "criterion": "Award writer builds citation and enforces limits (block until fits); signed-in admin can save draft and export",
+      "name": "award-writer-citation-limit-flow",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On /awards/new?kind=nam: 'Build from my entries' filled counter with '/ limit'; 1400-char citation -> aw-blocked shown + aw-export-docx disabled; 500-char citation -> aw-fits shown + export enabled; Save draft navigated to /awards/:id"
+    },
+    {
+      "criterion": "Backend export gate for awards: POST /api/awards/check ok/problems; GET /api/documents/{id}/export/docx 422 over limit with 'Cut N characters', 200 within limit",
+      "name": "test_tscheck_award_export_gate.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /awards/check 1400-char NAM -> ok:false, problems present, chars:1400; 500-char -> ok:true. GET /documents/{id}/export/docx on over-limit saved award -> 422 'Citation is 1400 characters...Cut 150 characters.'; under-limit -> 200 docx content-type"
+    },
+    {
+      "criterion": "Cert Comm and Meritorious Mast use line limits (coc 10, mast 14), check endpoint blocks when over",
+      "name": "test_tscheck_coc_mast_lines.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /awards/check with ~1500-char word-wrapped citation: coc -> lines>10, ok:false; mast -> lines>14, ok:false; short coc citation -> lines<=10, ok:true"
+    },
+    {
+      "criterion": "Point Paper builder: guided steps, preview POINT PAPER heading, BOTTOM LINE: first bullet, bullets, no numbering; admin can save",
+      "name": "point-paper-builder-preview",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Filled header/bottom-line/talking point on /point-paper; live preview text contained 'POINT PAPER', 'BOTTOM LINE:', bullet char '\u2022', and no '1. The unit is ready' numbered pattern; Save navigated to /point-paper/:id"
+    },
+    {
+      "criterion": "One-page warning: POST /api/documents/page-count returns pages",
+      "name": "test_tscheck_page_count.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /documents/page-count short info_paper -> {pages:1}; long discussion (900x padded sentence) -> pages>=2"
+    },
+    {
+      "criterion": "One-page warning shown on info paper with long discussion; export triggers confirm() dialog first",
+      "name": "info-paper-one-page-warning",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Long discussion on /info-paper -> review step showed one-page-warning 'This paper runs 6 pages.'; clicking Word export opened a native confirm dialog (type:'confirm'), dismissed"
+    },
+    {
+      "criterion": "Google Drive not configured: GET /api/drive/status (auth) configured=false, (unauth) 401; POST /api/drive/upload returns 503",
+      "name": "test_tscheck_drive_status.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /drive/status no auth -> 401; with admin token -> 200 {configured:false}; POST /drive/upload/{doc_id}/docx -> 503"
+    },
+    {
+      "criterion": "Google Drive not-configured UI: 'Not set up yet' in Settings, 'Saving to Google Drive is not set up yet' on award export step",
+      "name": "google-drive-not-configured-ui",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "/settings shows settings-drive-unavailable 'Not set up yet...'; /awards/new?kind=mast review step (citation filled to fit) shows aw-drive-unavailable 'Saving to Google Drive is not set up yet.'"
+    },
+    {
+      "criterion": "Regression: decision paper and info paper still save/export (backend)",
+      "name": "test_tscheck_decision_info_regression.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /documents decision_paper -> 200; GET export/docx -> 200 docx. POST /documents info_paper -> 200; GET export/docx -> 200 docx"
+    },
+    {
+      "criterion": "Regression: decision paper and info paper still save/export for signed-in admin (UI)",
+      "name": "regression-decision-info-paper-save-export",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "/decision filled header, Save navigated to /decision/:id, Word export triggered a download (.docx); /info-paper same flow, Save navigated to /info-paper/:id, Word export triggered a download (.docx)"
+    }
+  ],
+  "notes": [
+    "Criterion count in the briefing's acceptance_matrix is 8; several criteria had both a backend-API facet and a UI facet, so coverage totals 13 backend tests (across 7 pytest files) + 6 browser checks + 1 extra public-ingress sanity check = 19 checks[] entries, all passed.",
+    "Google Drive is intentionally unconfigured per spec_deviations - verified 'not set up yet' behavior end-to-end (backend 401/503/configured:false, UI messaging in Settings and on the award export step) and is NOT a bug.",
+    "Stripe/payments were not part of this acceptance_matrix and were not separately tested this iteration; admin bypasses the paywall for all tested flows per seed_facts.",
+    "Clerk sign-in tickets from backend/tests/make_test_users.py are SINGLE-USE and short-lived (~1hr); each browser check that needed auth was authored with its own freshly generated ticket. On a future retest, named re-runs of these auth-gated checks will fail once their embedded ticket is stale/consumed - regenerate tickets and resend the script (not just the name) for those checks if retesting after this session.",
+    "Test fixtures created during this run (documents titled tscheck-*) were deleted via their own returned ids after verification; no seeded/pre-existing data was touched."
+  ]
+}

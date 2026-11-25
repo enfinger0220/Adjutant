@@ -6,6 +6,8 @@ import Builder from "@/pages/Builder";
 import Editor from "@/pages/Editor";
 import Decision from "@/pages/Decision";
 import InfoPaperPage from "@/pages/InfoPaper";
+import PointPaperPage from "@/pages/PointPaper";
+import { AwardsHub, AwardWriter } from "@/pages/Awards";
 import Bulk from "@/pages/Bulk";
 import { Documents, Templates } from "@/pages/Workspace";
 import { Assistant, Inspector, Library } from "@/pages/Tools";
@@ -24,6 +26,11 @@ export default function App() {
           <Route path="/decision/:id" element={<Decision />} />
           <Route path="/info-paper" element={<InfoPaperPage />} />
           <Route path="/info-paper/:id" element={<InfoPaperPage />} />
+          <Route path="/point-paper" element={<PointPaperPage />} />
+          <Route path="/point-paper/:id" element={<PointPaperPage />} />
+          <Route path="/awards" element={<AwardsHub />} />
+          <Route path="/awards/new" element={<AwardWriter />} />
+          <Route path="/awards/:id" element={<AwardWriter />} />
           <Route path="/bulk" element={<Bulk />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/templates" element={<Templates />} />

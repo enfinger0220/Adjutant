@@ -1,5 +1,6 @@
 // Hand-written mirrors of backend Pydantic models (models/document.py, routers/*.py).
-export type DocType = "naval_letter" | "loa" | "appointment" | "memo_mfr" | "memo_from_to" | "endorsement" | "decision_paper" | "info_paper";
+export type DocType = "naval_letter" | "loa" | "appointment" | "memo_mfr" | "memo_from_to" | "endorsement" | "decision_paper" | "info_paper" | "point_paper" | "award";
+export type AwardKind = "coc" | "mast" | "nam" | "ncm" | "msm";
 export type ReviewStatus = "draft" | "missing_info" | "corrections_required" | "checks_passed" | "ready_for_review" | "user_reviewed";
 
 export interface Paragraph { id: string; level: number; text: string }
@@ -31,6 +32,8 @@ export interface DocumentIn {
   archived: boolean;
   decision: DecisionPaper | null;
   info: InfoPaper | null;
+  point: PointPaper | null;
+  award: AwardInfo | null;
 }
 
 export interface Doc extends DocumentIn {
@@ -73,6 +76,21 @@ export interface AuditRow { actor: string; action: string; target: string; at: s
 export interface CorrectionRow { topic: string; detail: string; source: string; status: string; created_at: string }
 
 export interface Alternative { title: string; description: string; advantages: string; disadvantages: string; cost: string }
+export interface AwardInfo {
+  kind: AwardKind; rank: string; name: string; pronoun: "he" | "she"; unit: string; billet: string;
+  period_from: string; period_to: string; occasion: string; accomplishments: string[]; impact: string; citation: string;
+}
+export interface AwardLimit {
+  kind: AwardKind; label: string; heading: string; chars: number | null; lines: number | null; caps: boolean; landscape: boolean;
+  soa: boolean; soa_pages: number | null; rule: string; source: string;
+}
+export interface AwardCheck { chars: number; lines: number; soa_pages: number; ok: boolean; problems: string[] }
+export interface TalkingPoint { text: string; subs: string[] }
+export interface PointPaper { bottom_line: string; points: TalkingPoint[] }
+export interface PageCount { pages: number }
+export interface DriveStatus { configured: boolean; connected: boolean; email: string; folder: string; redirect_uri: string }
+export interface DriveConnect { authorization_url: string }
+export interface DriveUpload { file_id: string; name: string; web_link: string; folder: string }
 export interface InfoPaper { purpose: string; key_points: string[]; discussion: string; way_ahead: string }
 export interface DecisionPaper {
   decision_required: string; purpose: string; background: string; facts: string[]; assumptions: string[]; alternatives: Alternative[];
