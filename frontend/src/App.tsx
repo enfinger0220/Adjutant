@@ -4,6 +4,9 @@ import AppShell from "@/components/AppShell";
 import Home from "@/pages/Home";
 import Builder from "@/pages/Builder";
 import Editor from "@/pages/Editor";
+import Decision from "@/pages/Decision";
+import Bulk from "@/pages/Bulk";
+import Challenge from "@/pages/Challenge";
 import { Documents, Templates } from "@/pages/Workspace";
 import { Assistant, Inspector, Library } from "@/pages/Tools";
 import { Admin, AuthPage, Legal, Membership, MembershipSuccess, Settings, Status } from "@/pages/Account";
@@ -17,6 +20,10 @@ export default function App() {
           <Route path="/create" element={<Builder />} />
           <Route path="/editor" element={<Editor />} />
           <Route path="/editor/:id" element={<Editor />} />
+          <Route path="/decision" element={<Decision />} />
+          <Route path="/decision/:id" element={<Decision />} />
+          <Route path="/bulk" element={<Bulk />} />
+          <Route path="/academy" element={<Challenge />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/templates" element={<Templates />} />
           <Route path="/assistant" element={<Assistant />} />

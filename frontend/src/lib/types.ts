@@ -1,5 +1,5 @@
 // Hand-written mirrors of backend Pydantic models (models/document.py, routers/*.py).
-export type DocType = "naval_letter" | "loa" | "appointment" | "memo_mfr" | "memo_from_to" | "endorsement";
+export type DocType = "naval_letter" | "loa" | "appointment" | "memo_mfr" | "memo_from_to" | "endorsement" | "decision_paper";
 export type ReviewStatus = "draft" | "missing_info" | "corrections_required" | "checks_passed" | "ready_for_review" | "user_reviewed";
 
 export interface Paragraph { id: string; level: number; text: string }
@@ -29,6 +29,7 @@ export interface DocumentIn {
   tags: string[];
   favorite: boolean;
   archived: boolean;
+  decision: DecisionPaper | null;
 }
 
 export interface Doc extends DocumentIn {
@@ -69,3 +70,15 @@ export interface AdminUser { user_id: string; email: string; role: string; sub_s
 export interface AdminUsers { roles: string[]; users: AdminUser[] }
 export interface AuditRow { actor: string; action: string; target: string; at: string }
 export interface CorrectionRow { topic: string; detail: string; source: string; status: string; created_at: string }
+
+export interface Alternative { title: string; description: string; advantages: string; disadvantages: string; cost: string }
+export interface DecisionPaper {
+  decision_required: string; purpose: string; background: string; facts: string[]; assumptions: string[]; alternatives: Alternative[];
+  personnel: string; risks: string; coordination: string; recommendation: string; decision_date: string; options: string[];
+}
+export interface ChallengeStatement { id: string; text: string }
+export interface Challenge { id: string; day: string; title: string; lines: string[]; statements: ChallengeStatement[] }
+export interface ChallengeFeedback { id: string; text: string; is_error: boolean; selected: boolean; explanation: string; rule: string }
+export interface Badge { name: string; requirement: string; earned: boolean }
+export interface Progress { tracked: boolean; streak: number; best_streak: number; total: number; perfect: number; today_done: boolean; badges: Badge[] }
+export interface ChallengeResult { score: number; total: number; perfect: boolean; feedback: ChallengeFeedback[]; progress: Progress }

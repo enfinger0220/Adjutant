@@ -50,13 +50,15 @@ def header_blocks(d: dict):
     """Ordered semantic blocks shared by every renderer."""
     t = d["doc_type"]
     blocks = []
-    uses_letterhead = t not in ("memo_mfr",)
+    uses_letterhead = t not in ("memo_mfr", "decision_paper")
     if uses_letterhead:
         blocks.append(("letterhead", default_letterhead(d)))
     ident = [x for x in [d.get("ssic"), d.get("originator_code"), (f"Ser {d['serial']}" if d.get("serial") else ""), d.get("date")] if x]
-    if t == "memo_mfr":
+    if t in ("memo_mfr", "decision_paper"):
         ident = [x for x in [d.get("ssic"), d.get("date")] if x]
     blocks.append(("ident", ident))
+    if t == "decision_paper":
+        blocks.append(("line", "DECISION PAPER"))
     if t == "endorsement":
         num = ORDINALS[min(int(d.get("endorsement_number", 1)), 10) - 1]
         blocks.append(("line", f"{num} ENDORSEMENT on {d.get('basic_letter') or '[IDENTIFY BASIC LETTER]'}"))
@@ -67,7 +69,7 @@ def header_blocks(d: dict):
     labeled = []
     if t != "memo_mfr":
         labeled.append(("From:", [d.get("sender") or "[CONFIRM ORIGINATOR]"]))
-        labeled.append(("To:", [d.get("recipient") or "[CONFIRM RECIPIENT]"]))
+        labeled.append(("For:" if t == "decision_paper" else "To:", [d.get("recipient") or "[CONFIRM RECIPIENT]"]))
         vias = [v for v in d.get("via", []) if v.strip()]
         if vias:
             labeled.append(("Via:", [f"({i + 1}) {v}" if len(vias) > 1 else v for i, v in enumerate(vias)]))
@@ -97,7 +99,12 @@ def signature_lines(d: dict) -> list[str]:
     return lines
 
 
-# ---------------- DOCX ----------------
+def decision_lines(d: dict) -> list[str]:
+    """Decision block - options are always printed unselected; only the decision-maker marks one."""
+    if d.get("doc_type") != "decision_paper":
+        return []
+    opts = (d.get("decision") or {}).get("options") or ["Approve", "Disapprove"]
+    return ["DECISION:"] + [f"{o}  ______________" for o in opts if o.strip()]
 
 def _add_numbering(docx) -> int:
     numbering = docx.part.numbering_part.element
@@ -240,6 +247,10 @@ def build_docx(d: dict) -> bytes:
         p.paragraph_format.left_indent = Inches(SIG_INDENT_IN)
         p.paragraph_format.keep_with_next = i < len(sig) - 1
 
+    for line in decision_lines(d):
+        docx.add_paragraph()
+        docx.add_paragraph(line)
+
     cc = [c for c in d.get("copy_to", []) if c.strip()]
     if cc:
         docx.add_paragraph()
@@ -305,6 +316,9 @@ def build_pdf(d: dict) -> bytes:
         story.append(P(f"{n}&nbsp;&nbsp;{escape(p.get('text', ''))}", st))
     sig = [Spacer(1, 13.8 * 3)] + [P(escape(x), sigst) for x in signature_lines(d)]
     story.append(KeepTogether(sig))
+    dec = decision_lines(d)
+    if dec:
+        story.append(KeepTogether([x for line in dec for x in (blank, P(escape(line), base))]))
     cc = [c for c in d.get("copy_to", []) if c.strip()]
     if cc:
         story += [blank, P("Copy to:", base)] + [P(escape(c), base) for c in cc]
@@ -346,6 +360,8 @@ def build_txt(d: dict) -> str:
     for p, n in zip(paras, number_paragraphs(paras)):
         out += [" " * (4 * int(p.get("level", 0))) + f"{n}  {p.get('text', '')}", ""]
     out += ["", "", ""] + [" " * 33 + x for x in signature_lines(d)]
+    for line in decision_lines(d):
+        out += ["", line]
     cc = [c for c in d.get("copy_to", []) if c.strip()]
     if cc:
         out += ["", "Copy to:"] + cc

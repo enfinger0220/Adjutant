@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MemberGate, PageHeader } from "@/components/AppShell";
 import { apiBlob, apiDelete, apiGet, apiPost, apiPut, downloadBlob, errorMessage } from "@/lib/api";
-import { STATUS_LABEL, TYPE_META } from "@/lib/engine";
+import { editPath, STATUS_LABEL, TYPE_META } from "@/lib/engine";
 import type { Doc, DocType, KB } from "@/lib/types";
 
 function DocumentList() {
@@ -52,7 +52,7 @@ function DocumentList() {
           <li key={d.id} className="flex flex-wrap items-center gap-2 p-4" data-testid={`doc-row-${d.id}`}>
             <Button size="icon-sm" variant="ghost" aria-label="Favorite" onClick={() => put.mutate({ ...d, favorite: !d.favorite })}><Star className={d.favorite ? "fill-gold text-gold" : ""} /></Button>
             <div className="mr-auto min-w-0">
-              <Link to={`/editor/${d.id}`} className="font-medium hover:text-gold" data-testid={`doc-open-${d.id}`}>{d.title}</Link>
+              <Link to={editPath(d)} className="font-medium hover:text-gold" data-testid={`doc-open-${d.id}`}>{d.title}</Link>
               <p className="text-xs text-muted-foreground">{TYPE_META[d.doc_type].label} · SSIC {d.ssic || "-"} · v{d.version} · {new Date(d.updated_at).toLocaleString()}</p>
             </div>
             <Badge variant="outline">{STATUS_LABEL[d.review_status]}</Badge>
@@ -85,6 +85,9 @@ export function Templates() {
     <div>
       <PageHeader eyebrow="Template library" title="Correspondence templates" sub="Each template names its governing authority. Templates marked Planned are on the development backlog and are not yet available." />
       {kb.isError && <p className="text-sm text-muted-foreground">Template catalog unavailable right now.</p>}
+      <Link to="/bulk" className="mb-8 block rounded-xl border border-gold/40 bg-card p-4 transition-colors hover:border-gold" data-testid="template-bulk-loa">
+        <p className="font-medium">Bulk Letters of Appreciation</p><p className="text-xs text-muted-foreground">One master LOA template + CSV of recipients = one Word file each, in a ZIP.</p>
+      </Link>
       <div className="space-y-8">
         {cats.map((c) => (
           <section key={c}>
@@ -95,7 +98,7 @@ export function Templates() {
                   <div className="flex items-start justify-between gap-2"><p className="font-medium">{d.label}</p><Badge variant={d.available ? "default" : "outline"}>{d.available ? "Available" : "Planned"}</Badge></div>
                   <p className="mt-1 text-xs text-muted-foreground">{d.authority}</p>
                   <p className="mt-1 text-xs text-warn">Formatting profile awaiting regulatory review</p>
-                  {d.available && <Link to={`/create?type=${d.id}`} className={`${buttonVariants({ size: "sm", variant: "outline" })} mt-3`} data-testid={`template-use-${d.id}`}>Use template</Link>}
+                  {d.available && <Link to={d.id === "decision_paper" ? "/decision" : `/create?type=${d.id}`} className={`${buttonVariants({ size: "sm", variant: "outline" })} mt-3`} data-testid={`template-use-${d.id}`}>Use template</Link>}
                 </div>
               ))}
             </div>

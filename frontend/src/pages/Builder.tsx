@@ -23,6 +23,7 @@ const QUESTIONS: Record<DocType, string[]> = {
   memo_mfr: ["What happened, when, and who was involved?", "What was decided?", "What follow-up actions are required?"],
   memo_from_to: ["Purpose of the memorandum", "Key details", "Action requested"],
   endorsement: ["Which letter are you endorsing?", "Comments you want to include (leave the recommendation to the endorser)"],
+  decision_paper: [],
 };
 
 export default function Builder() {
@@ -31,7 +32,7 @@ export default function Builder() {
   const access = useAccess();
   const prefs = usePrefs();
   const profile = useProfile(access.signedIn);
-  const initialType = (params.get("type") as DocType) in TYPE_META ? (params.get("type") as DocType) : "naval_letter";
+  const initialType = (params.get("type") as DocType) in TYPE_META && params.get("type") !== "decision_paper" ? (params.get("type") as DocType) : "naval_letter";
   const [doc, setDoc] = useState<DocumentIn>(() => ({ ...newDoc(initialType), subject: params.get("subject") || TYPE_META[initialType].subject }));
   const [step, setStep] = useState(0);
   const [facts, setFacts] = useState(params.get("q") ?? "");
@@ -65,12 +66,12 @@ export default function Builder() {
     { title: "Document", ask: "What are you writing?", body: (
       <div className="grid gap-2 sm:grid-cols-2">
         {(Object.keys(TYPE_META) as DocType[]).map((t) => (
-          <button key={t} data-testid={`builder-type-${t}`} onClick={() => setDoc((d) => ({ ...newDoc(t), sender: d.sender, recipient: d.recipient, signature: d.signature, letterhead: d.letterhead }))}
+          <button key={t} data-testid={`builder-type-${t}`} onClick={() => t === "decision_paper" ? nav("/decision") : setDoc((d) => ({ ...newDoc(t), sender: d.sender, recipient: d.recipient, signature: d.signature, letterhead: d.letterhead }))}
             className={cn("rounded-lg border p-3 text-left transition-colors hover:border-gold/60", doc.doc_type === t && "border-gold bg-gold/10")}>
             <p className="font-medium">{TYPE_META[t].label}</p><p className="mt-1 text-xs text-muted-foreground">{TYPE_META[t].blurb}</p>
           </button>
         ))}
-        <Hint>Need a decision paper, LOI, OPORD format or award citation? Those builders are planned - see Templates. If an official form or system is required (e.g., leave, awards systems), use it instead of a letter.</Hint>
+        <Hint>Need an LOI, OPORD format or award citation? Those builders are planned - see Templates. If an official form or system is required (e.g., leave, awards systems), use it instead of a letter.</Hint>
       </div>) },
     { title: "Sender", ask: "Who is submitting this, and from which command?", body: (
       <div className="space-y-4">{profile.data && <Button size="sm" variant="outline" onClick={applyProfile} data-testid="builder-apply-profile">Use my saved command profile</Button>}<HeaderSection doc={doc} patch={patch} beginner={beginner} /></div>) },

@@ -2,11 +2,11 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-DocType = Literal["naval_letter", "loa", "appointment", "memo_mfr", "memo_from_to", "endorsement"]
+DocType = Literal["naval_letter", "loa", "appointment", "memo_mfr", "memo_from_to", "endorsement", "decision_paper"]
 ReviewStatus = Literal["draft", "missing_info", "corrections_required", "checks_passed", "ready_for_review", "user_reviewed"]
 
 
@@ -22,6 +22,29 @@ class Signature(BaseModel):
     by_direction: bool = False
     by_direction_confirmed: bool = False
     acting: bool = False
+
+
+class Alternative(BaseModel):
+    title: str = ""
+    description: str = ""
+    advantages: str = ""
+    disadvantages: str = ""
+    cost: str = ""
+
+
+class DecisionPaper(BaseModel):
+    decision_required: str = ""
+    purpose: str = ""
+    background: str = ""
+    facts: List[str] = Field(default_factory=list)
+    assumptions: List[str] = Field(default_factory=list)
+    alternatives: List[Alternative] = Field(default_factory=list)
+    personnel: str = ""
+    risks: str = ""
+    coordination: str = ""
+    recommendation: str = ""
+    decision_date: str = ""
+    options: List[str] = Field(default_factory=lambda: ["Approve", "Disapprove", "Approve with modifications", "Return for further coordination"])
 
 
 class DocumentIn(BaseModel):
@@ -48,6 +71,7 @@ class DocumentIn(BaseModel):
     tags: List[str] = Field(default_factory=list)
     favorite: bool = False
     archived: bool = False
+    decision: Optional[DecisionPaper] = None
 
 
 class Document(DocumentIn):

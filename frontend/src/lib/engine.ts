@@ -1,6 +1,6 @@
 // System B (client side): deterministic formatting engine + Red Pen inspector.
 // No generative AI is used anywhere in this file - it runs fully in the browser.
-import type { DocType, DocumentIn, Paragraph, Profile } from "./types";
+import type { DecisionPaper, DocType, DocumentIn, Paragraph, Profile } from "./types";
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -32,6 +32,9 @@ export const TYPE_META: Record<DocType, TypeMeta> = {
   endorsement: { label: "Endorsement (new-page)", short: "Endorsement", subject: "", ssic: "", authority: "SECNAV M-5216.5 Ch 2 (endorsements)",
     addressed: true, letterhead: true, endorsement: true, blurb: "Forward correspondence with a recommendation. The recommendation is left for the endorser to choose.",
     starter: [{ level: 0, text: "Forwarded, [SELECT: recommending approval / recommending disapproval / with comments / for appropriate action]." }] },
+  decision_paper: { label: "Decision Paper", short: "Decision Paper", subject: "", ssic: "", authority: "Command-specific format - verify with your staff secretariat",
+    addressed: true, letterhead: false, endorsement: false, heading: "DECISION PAPER", blurb: "Ask a decision-maker to choose among alternatives. The decision block is always left unselected.",
+    starter: [] },
 };
 
 export function newDoc(type: DocType, profile?: Partial<Profile>): DocumentIn {
@@ -44,6 +47,7 @@ export function newDoc(type: DocType, profile?: Partial<Profile>): DocumentIn {
     paragraphs: m.starter.map((p) => ({ id: uid(), ...p })),
     signature: { name: profile?.signer_name ?? "", title: profile?.signer_title ?? "", by_direction: false, by_direction_confirmed: false, acting: false },
     copy_to: [], endorsement_number: 1, basic_letter: "", review_status: "draft", tags: [], favorite: false, archived: false,
+    decision: type === "decision_paper" ? newDecision() : null,
   };
 }
 
@@ -138,7 +142,7 @@ export function inspect(d: DocumentIn): Inspection {
   check("Regulatory", encMentions.filter((n) => n > d.enclosures.length).map((n) => ({ id: `encmissing-${n}`, rule: "R-ENCL-01", category: "Regulatory" as const, severity: "error" as const, title: `Body cites enclosure (${n}) but it is not listed`, location: "Body / Encl", why: "Every cited enclosure must appear in the Encl line." })));
 
   // placeholders
-  const all = [d.sender, d.recipient, d.subject, d.basic_letter, d.signature.name, d.signature.title, ...d.letterhead, ...d.via, ...d.references, ...d.enclosures, body].join(" \n ");
+  const all = [d.sender, d.recipient, d.subject, d.basic_letter, d.signature.name, d.signature.title, ...(meta.letterhead ? d.letterhead : []), ...d.via, ...d.references, ...d.enclosures, body].join(" \n ");
   const ph = [...new Set(all.match(PLACEHOLDER) ?? [])];
   check("Regulatory", ph.length > 0 && { id: "placeholders", rule: "FACT", category: "Regulatory", severity: "warning", title: `${ph.length} unresolved placeholder${ph.length > 1 ? "s" : ""}`, location: ph.slice(0, 4).join(", "), why: "Placeholders mark information you must supply or verify. They are never treated as completed facts." });
 
@@ -147,6 +151,12 @@ export function inspect(d: DocumentIn): Inspection {
   if (meta.endorsement) check("Regulatory", !d.basic_letter.trim() && { id: "basic", rule: "R-ENDO-01", category: "Regulatory", severity: "error", title: "Endorsement does not identify the basic letter", location: "Endorsement line", why: "An endorsement identifies the correspondence it endorses (originator, SSIC, serial and date)." });
   if (meta.endorsement) check("Regulatory", /\[SELECT:/.test(body) && { id: "disposition", rule: "R-ENDO-01", category: "Regulatory", severity: "warning", title: "Endorsement recommendation not selected", location: "Body", why: "The recommendation must be chosen by the authorized endorser, not generated." });
 
+  if (d.doc_type === "decision_paper" && d.decision) {
+    const dp = d.decision;
+    check("Regulatory", !dp.recommendation.trim() && { id: "dp-rec", rule: "STAFF", category: "Regulatory", severity: "error", title: "No recommendation stated", location: "Recommendation", why: "A decision paper should state the recommended alternative and why." });
+    check("Regulatory", dp.alternatives.filter((a) => a.title.trim()).length < 2 && { id: "dp-alts", rule: "STAFF", category: "Regulatory", severity: "warning", title: "Fewer than two named alternatives", location: "Alternatives", why: "Decision-makers expect at least two options to compare." });
+    check("Regulatory", !dp.decision_required.trim() && { id: "dp-decision", rule: "STAFF", category: "Regulatory", severity: "warning", title: "Decision required is not stated", location: "Purpose", why: "State exactly what you need the decision-maker to decide (BLUF)." });
+  }
   // writing
   const long = d.paragraphs.filter((p) => p.text.split(/[.!?]\s/).some((s) => s.split(/\s+/).length > 35));
   check("Writing", long.length > 0 && { id: "long", rule: "R-STYLE-01", category: "Writing", severity: "info", title: `${long.length} paragraph(s) contain sentences over 35 words`, location: "Body", why: "Shorter sentences are easier for decision-makers to read." });
@@ -238,6 +248,7 @@ export function classifyLocally(text: string): LocalRec {
     return { type: "loa", reason: "\"LOA\" has several meanings.", ambiguous: { term: "LOA", options: [
       { label: "Letter of Appreciation", type: "loa" }, { label: "Letter of Appointment", type: "appointment" },
       { label: "Letter of Authorization", type: "naval_letter" }, { label: "Letter of Agreement", type: "naval_letter" }, { label: "Line of Accounting (not a letter)", type: null }] } };
+  if (/decision paper|recommend a decision|brief my (commander|co)|need .* to decide/.test(t)) return { type: "decision_paper", reason: "You described asking a leader to decide among options." };
   if (/apprecia|recogni|thank|volunteer/.test(t)) return { type: "loa", reason: "You described recognizing someone's contribution." };
   if (/appoint|designat|assign .* as|custodian|representative|coordinator/.test(t)) return { type: "appointment", reason: "You described assigning someone to a duty or position." };
   if (/endorse|forward/.test(t)) return { type: "endorsement", reason: "You described forwarding correspondence with a recommendation." };
@@ -245,3 +256,43 @@ export function classifyLocally(text: string): LocalRec {
   if (/memo/.test(t)) return { type: "memo_from_to", reason: "You asked for a memorandum." };
   return { type: "naval_letter", reason: /request/.test(t) ? "Requests to higher authority are generally prepared as a standard naval letter. Check whether an official form or system is required instead." : "A standard naval letter fits most official correspondence." };
 }
+
+// ---------------- Decision paper composition (deterministic) ----------------
+export const newDecision = (): DecisionPaper => ({
+  decision_required: "", purpose: "", background: "", facts: [""], assumptions: [], personnel: "", risks: "", coordination: "",
+  recommendation: "", decision_date: "", options: ["Approve", "Disapprove", "Approve with modifications", "Return for further coordination"],
+  alternatives: [{ title: "", description: "", advantages: "", disadvantages: "", cost: "" }, { title: "", description: "", advantages: "", disadvantages: "", cost: "" }],
+});
+
+export function composeDecision(dp: DecisionPaper): Paragraph[] {
+  const out: Paragraph[] = [];
+  const add = (level: number, text: string) => out.push({ id: uid(), level, text });
+  const section = (head: string, text: string, items: string[] = []) => {
+    const list = items.map((x) => x.trim()).filter(Boolean);
+    if (!text.trim() && !list.length) return;
+    if (list.length === 1) { add(0, `${head}.  ${[text.trim(), list[0]].filter(Boolean).join(" ")}`); return; }
+    add(0, `${head}.  ${text.trim()}`.trim());
+    list.forEach((x) => add(1, x));
+  };
+  section("PURPOSE", [dp.purpose, dp.decision_required && `Decision required: ${dp.decision_required}`].filter(Boolean).join(" "));
+  section("BACKGROUND", dp.background);
+  section("FACTS", "", dp.facts);
+  section("ASSUMPTIONS", dp.assumptions.some((a) => a.trim()) ? "The following are assumptions, not verified facts:" : "", dp.assumptions);
+  const alts = dp.alternatives.filter((a) => a.title.trim() || a.description.trim());
+  if (alts.length) {
+    add(0, "ALTERNATIVES.");
+    alts.forEach((a, i) => {
+      add(1, `${a.title.trim() || `[TITLE OF ALTERNATIVE ${i + 1}]`}.  ${a.description.trim()}`.trim());
+      const subs = [["Advantages", a.advantages], ["Disadvantages", a.disadvantages], ["Cost", a.cost]].filter(([, v]) => v.trim());
+      if (subs.length >= 2) subs.forEach(([k, v]) => add(2, `${k}: ${v.trim()}`));
+      else if (subs.length === 1) out[out.length - 1].text += `  ${subs[0][0]}: ${subs[0][1].trim()}`;
+    });
+  }
+  section("PERSONNEL IMPLICATIONS", dp.personnel);
+  section("RISKS", dp.risks);
+  section("COORDINATION", dp.coordination);
+  section("RECOMMENDATION", [dp.recommendation.trim() || "[STATE RECOMMENDED ALTERNATIVE AND WHY]", dp.decision_date && `Decision requested by ${dp.decision_date}.`].filter(Boolean).join(" "));
+  return out;
+}
+
+export const editPath = (d: { id: string; doc_type: DocType }) => (d.doc_type === "decision_paper" ? `/decision/${d.id}` : `/editor/${d.id}`);

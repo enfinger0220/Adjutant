@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Layers, Trophy, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/AppShell";
 import { apiBlob, apiGet, apiPost, downloadBlob, errorMessage } from "@/lib/api";
-import { classifyLocally, sensitiveScan, STATUS_LABEL, TYPE_META, type LocalRec } from "@/lib/engine";
+import { classifyLocally, editPath, sensitiveScan, STATUS_LABEL, TYPE_META, type LocalRec } from "@/lib/engine";
 import { loadDraft, useAccess, useProfile } from "@/lib/store";
 import type { Doc, DocType, KB, Recommendation } from "@/lib/types";
 
@@ -27,6 +27,9 @@ const ACTIONS: { title: string; code: string; to: string; icon: typeof FileText;
   { title: "Build a Memorandum", code: "MFR / From-To", to: "/create?type=memo_mfr", icon: ScrollText, id: "memo" },
   { title: "Create an Endorsement", code: "Forwarding", to: "/create?type=endorsement", icon: Forward, id: "endorsement" },
   { title: "Generate an Appointment Letter", code: "Additional duties", to: "/create?type=appointment", icon: UserCheck, id: "appointment" },
+  { title: "Create a Decision Paper", code: "Staff Officer Center", to: "/decision", icon: ClipboardCheck, id: "decision" },
+  { title: "Bulk Letters of Appreciation", code: "CSV to ZIP", to: "/bulk", icon: Layers, id: "bulk" },
+  { title: "Daily Format Challenge", code: "Writing Academy", to: "/academy", icon: Trophy, id: "academy" },
   { title: "Upload and Fix a Document", code: "The Red Pen", to: "/inspector", icon: FileSignature, id: "repair" },
   { title: "Ask the AI Adjutant", code: "Gemini 3 Flash", to: "/assistant", icon: Bot, id: "assistant" },
   { title: "Find an SSIC", code: "SECNAV M-5210.2", to: "/library?tab=ssic", icon: Search, id: "ssic" },
@@ -57,7 +60,7 @@ export default function Home() {
     setLocal(rec);
     if (access.paid && !rec.ambiguous) ai.mutate(text);
   };
-  const start = (type: string, subject?: string) => nav(`/create?type=${type}&q=${encodeURIComponent(text)}${subject ? `&subject=${encodeURIComponent(subject)}` : ""}`);
+  const start = (type: string, subject?: string) => type === "decision_paper" ? nav("/decision") : nav(`/create?type=${type}&q=${encodeURIComponent(text)}${subject ? `&subject=${encodeURIComponent(subject)}` : ""}`);
   const greeting = profile.data?.greeting || (access.signedIn ? "Welcome back." : "Welcome to The Adjutant.");
 
   return (
@@ -142,7 +145,7 @@ export default function Home() {
               <li key={d.id} className="flex flex-wrap items-center gap-2 py-3" data-testid={`recent-doc-${d.id}`}>
                 <div className="mr-auto min-w-0"><p className="truncate font-medium">{d.title}</p><p className="text-xs text-muted-foreground">{TYPE_META[d.doc_type].label} · edited {new Date(d.updated_at).toLocaleDateString()}</p></div>
                 <Badge variant="outline">{STATUS_LABEL[d.review_status]}</Badge>
-                <Link to={`/editor/${d.id}`} className={buttonVariants({ size: "sm", variant: "outline" })}>Open</Link>
+                <Link to={editPath(d)} className={buttonVariants({ size: "sm", variant: "outline" })}>Open</Link>
                 <Button size="sm" variant="ghost" onClick={() => dup.mutate(d.id)} aria-label="Duplicate"><Copy /></Button>
                 <Button size="sm" variant="ghost" aria-label="Export DOCX" onClick={async () => { try { downloadBlob(await apiBlob(`/documents/${d.id}/export/docx`), `${d.title}.docx`); } catch (e) { toast.error(errorMessage(e)); } }}><Download /></Button>
               </li>

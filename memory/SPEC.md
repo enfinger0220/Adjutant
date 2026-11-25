@@ -22,5 +22,10 @@ Independent DON/USMC correspondence platform. Phase 1 build.
 
 - STATUS: STRIPE_API_KEY not yet provided by owner (deferred) -> /billing/checkout returns 503 "Payments are not configured yet". Admins bypass paywall for testing.
 
+## Phase-2 additions
+- Bulk LOA (/bulk, routers/bulk.py POST /api/bulk/zip, paid): master LOA template with {rank} {first_name} {last_name} {event} {accomplishment} {date} {organization}; CSV parsed client-side, auto column mapping, sensitive columns (ssn/edipi/dob...) blocked; ZIP of one .docx per row + _INDEX.txt; optional save to My Documents. Max 200 rows.
+- Decision paper (/decision, /decision/:id): doc_type "decision_paper" with `decision` object (decision_required, purpose, background, facts[], assumptions[], alternatives[{title,description,advantages,disadvantages,cost}], personnel, risks, coordination, recommendation, decision_date, options[]). Paragraphs composed deterministically by composeDecision(); export prints "DECISION PAPER", For:/From:/Subj:, and an always-unselected DECISION block. AI "Polish wording" (members) uses /ai/rewrite with user accept.
+- Daily challenge (/academy, routers/challenge.py): GET /api/challenge/today (public, letter generated from date seed: 3 injected errors + 3 decoys), POST /api/challenge/submit (public; paid members get attempt recorded in challenge_attempts, unique per user/day), GET /api/challenge/progress (paid). Badges: Naval Letter Apprentice (1), Professional Correspondent (3-day streak), Formatting Specialist (5 perfect), Adjutant Mastery (7-day streak).
+
 ## Routes (frontend)
 /, /create (guided builder ?type=&q=), /editor, /editor/:id, /documents, /templates, /assistant, /inspector, /library (?tab=ssic), /settings, /membership, /membership/success, /admin, /status, /legal/:page, /sign-in, /sign-up
