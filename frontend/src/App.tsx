@@ -5,6 +5,7 @@ import Home from "@/pages/Home";
 import Builder from "@/pages/Builder";
 import Editor from "@/pages/Editor";
 import Decision from "@/pages/Decision";
+import InfoPaperPage from "@/pages/InfoPaper";
 import Bulk from "@/pages/Bulk";
 import { Documents, Templates } from "@/pages/Workspace";
 import { Assistant, Inspector, Library } from "@/pages/Tools";
@@ -21,6 +22,8 @@ export default function App() {
           <Route path="/editor/:id" element={<Editor />} />
           <Route path="/decision" element={<Decision />} />
           <Route path="/decision/:id" element={<Decision />} />
+          <Route path="/info-paper" element={<InfoPaperPage />} />
+          <Route path="/info-paper/:id" element={<InfoPaperPage />} />
           <Route path="/bulk" element={<Bulk />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/templates" element={<Templates />} />

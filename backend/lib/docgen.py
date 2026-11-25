@@ -50,15 +50,17 @@ def header_blocks(d: dict):
     """Ordered semantic blocks shared by every renderer."""
     t = d["doc_type"]
     blocks = []
-    uses_letterhead = t not in ("memo_mfr", "decision_paper")
+    uses_letterhead = t not in ("memo_mfr", "decision_paper", "info_paper")
     if uses_letterhead:
         blocks.append(("letterhead", default_letterhead(d)))
     ident = [x for x in [d.get("ssic"), d.get("originator_code"), (f"Ser {d['serial']}" if d.get("serial") else ""), d.get("date")] if x]
-    if t in ("memo_mfr", "decision_paper"):
+    if t in ("memo_mfr", "decision_paper", "info_paper"):
         ident = [x for x in [d.get("ssic"), d.get("date")] if x]
     blocks.append(("ident", ident))
     if t == "decision_paper":
         blocks.append(("line", "DECISION PAPER"))
+    if t == "info_paper":
+        blocks.append(("line", "INFORMATION PAPER"))
     if t == "endorsement":
         num = ORDINALS[min(int(d.get("endorsement_number", 1)), 10) - 1]
         blocks.append(("line", f"{num} ENDORSEMENT on {d.get('basic_letter') or '[IDENTIFY BASIC LETTER]'}"))
@@ -69,7 +71,7 @@ def header_blocks(d: dict):
     labeled = []
     if t != "memo_mfr":
         labeled.append(("From:", [d.get("sender") or "[CONFIRM ORIGINATOR]"]))
-        labeled.append(("For:" if t == "decision_paper" else "To:", [d.get("recipient") or "[CONFIRM RECIPIENT]"]))
+        labeled.append(("For:" if t in ("decision_paper", "info_paper") else "To:", [d.get("recipient") or "[CONFIRM RECIPIENT]"]))
         vias = [v for v in d.get("via", []) if v.strip()]
         if vias:
             labeled.append(("Via:", [f"({i + 1}) {v}" if len(vias) > 1 else v for i, v in enumerate(vias)]))

@@ -21,7 +21,7 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
   const meta = TYPE_META[doc.doc_type];
   const nums = numberParagraphs(doc.paragraphs);
   const letterhead = doc.letterhead.filter((l) => l.trim());
-  const ident = doc.doc_type === "memo_mfr" || doc.doc_type === "decision_paper" ? [doc.ssic, doc.date] : [doc.ssic, doc.originator_code, doc.serial ? `Ser ${doc.serial}` : "", doc.date];
+  const ident = ["memo_mfr", "decision_paper", "info_paper"].includes(doc.doc_type) ? [doc.ssic, doc.date] : [doc.ssic, doc.originator_code, doc.serial ? `Ser ${doc.serial}` : "", doc.date];
   const vias = doc.via.filter((v) => v.trim());
   const refs = doc.references.filter((r) => r.trim());
   const encl = doc.enclosures.filter((e) => e.trim());
@@ -45,7 +45,7 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
         {meta.addressed && (
           <div className="mt-[1.15em]">
             <Labeled label="From:" lines={[doc.sender || "[CONFIRM ORIGINATOR]"]} />
-            <Labeled label={doc.doc_type === "decision_paper" ? "For:" : "To:"} lines={[doc.recipient || "[CONFIRM RECIPIENT]"]} />
+            <Labeled label={doc.doc_type === "decision_paper" || doc.doc_type === "info_paper" ? "For:" : "To:"} lines={[doc.recipient || "[CONFIRM RECIPIENT]"]} />
             {vias.length > 0 && <Labeled label="Via:" lines={vias.map((v, i) => (vias.length > 1 ? `(${i + 1}) ${v}` : v))} />}
           </div>
         )}

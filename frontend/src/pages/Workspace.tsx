@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MemberGate, PageHeader } from "@/components/AppShell";
 import { apiBlob, apiDelete, apiGet, apiPost, apiPut, downloadBlob, errorMessage } from "@/lib/api";
-import { editPath, STATUS_LABEL, TYPE_META } from "@/lib/engine";
+import { editPath, GUIDED_PATH, STATUS_LABEL, TYPE_META } from "@/lib/engine";
 import type { Doc, DocType, KB } from "@/lib/types";
 
 function DocumentList() {
@@ -98,7 +98,7 @@ export function Templates() {
                   <div className="flex items-start justify-between gap-2"><p className="font-medium">{d.label}</p><Badge variant={d.available ? "default" : "outline"}>{d.available ? "Available" : "Planned"}</Badge></div>
                   <p className="mt-1 text-xs text-muted-foreground">{d.authority}</p>
                   <p className="mt-1 text-xs text-warn">Formatting profile awaiting regulatory review</p>
-                  {d.available && <Link to={d.id === "decision_paper" ? "/decision" : `/create?type=${d.id}`} className={`${buttonVariants({ size: "sm", variant: "outline" })} mt-3`} data-testid={`template-use-${d.id}`}>Use template</Link>}
+                  {d.available && <Link to={GUIDED_PATH[d.id as DocType] ?? `/create?type=${d.id}`} className={`${buttonVariants({ size: "sm", variant: "outline" })} mt-3`} data-testid={`template-use-${d.id}`}>Use template</Link>}
                 </div>
               ))}
             </div>

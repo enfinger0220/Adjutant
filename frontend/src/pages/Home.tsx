@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, ClipboardCheck, Layers, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Layers, Info, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/AppShell";
 import { apiBlob, apiGet, apiPost, downloadBlob, errorMessage } from "@/lib/api";
-import { classifyLocally, editPath, sensitiveScan, STATUS_LABEL, TYPE_META, type LocalRec } from "@/lib/engine";
+import { classifyLocally, editPath, GUIDED_PATH, sensitiveScan, STATUS_LABEL, TYPE_META, type LocalRec } from "@/lib/engine";
 import { loadDraft, useAccess, useProfile } from "@/lib/store";
 import type { Doc, DocType, KB, Recommendation } from "@/lib/types";
 
@@ -28,6 +28,7 @@ const ACTIONS: { title: string; code: string; to: string; icon: typeof FileText;
   { title: "Create an Endorsement", code: "Forwarding", to: "/create?type=endorsement", icon: Forward, id: "endorsement" },
   { title: "Generate an Appointment Letter", code: "Additional duties", to: "/create?type=appointment", icon: UserCheck, id: "appointment" },
   { title: "Create a Decision Paper", code: "Staff Officer Center", to: "/decision", icon: ClipboardCheck, id: "decision" },
+  { title: "Create an Information Paper", code: "Staff Officer Center", to: "/info-paper", icon: Info, id: "info-paper" },
   { title: "Bulk Letters of Appreciation", code: "CSV to ZIP", to: "/bulk", icon: Layers, id: "bulk" },
   { title: "Upload and Fix a Document", code: "The Red Pen", to: "/inspector", icon: FileSignature, id: "repair" },
   { title: "Ask the AI Adjutant", code: "Gemini 3 Flash", to: "/assistant", icon: Bot, id: "assistant" },
@@ -59,7 +60,7 @@ export default function Home() {
     setLocal(rec);
     if (access.paid && !rec.ambiguous) ai.mutate(text);
   };
-  const start = (type: string, subject?: string) => type === "decision_paper" ? nav("/decision") : nav(`/create?type=${type}&q=${encodeURIComponent(text)}${subject ? `&subject=${encodeURIComponent(subject)}` : ""}`);
+  const start = (type: string, subject?: string) => GUIDED_PATH[type as DocType] ? nav(GUIDED_PATH[type as DocType]!) : nav(`/create?type=${type}&q=${encodeURIComponent(text)}${subject ? `&subject=${encodeURIComponent(subject)}` : ""}`);
   const greeting = profile.data?.greeting || (access.signedIn ? "Welcome back." : "Welcome to The Adjutant.");
 
   return (

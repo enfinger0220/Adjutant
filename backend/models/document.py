@@ -6,7 +6,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-DocType = Literal["naval_letter", "loa", "appointment", "memo_mfr", "memo_from_to", "endorsement", "decision_paper"]
+DocType = Literal["naval_letter", "loa", "appointment", "memo_mfr", "memo_from_to", "endorsement", "decision_paper", "info_paper"]
 ReviewStatus = Literal["draft", "missing_info", "corrections_required", "checks_passed", "ready_for_review", "user_reviewed"]
 
 
@@ -47,6 +47,13 @@ class DecisionPaper(BaseModel):
     options: List[str] = Field(default_factory=lambda: ["Approve", "Disapprove", "Approve with modifications", "Return for further coordination"])
 
 
+class InfoPaper(BaseModel):
+    purpose: str = ""
+    key_points: List[str] = Field(default_factory=list)
+    discussion: str = ""
+    way_ahead: str = ""
+
+
 class DocumentIn(BaseModel):
     doc_type: DocType = "naval_letter"
     title: str = "Untitled correspondence"
@@ -72,6 +79,7 @@ class DocumentIn(BaseModel):
     favorite: bool = False
     archived: bool = False
     decision: Optional[DecisionPaper] = None
+    info: Optional[InfoPaper] = None
 
 
 class Document(DocumentIn):

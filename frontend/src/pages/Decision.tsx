@@ -33,7 +33,7 @@ function Polish({ value, onChange, id }: { value: string; onChange: (v: string) 
   );
 }
 
-function Area({ label, id, value, onChange, hint, rows = 3 }: { label: string; id: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number }) {
+export function Area({ label, id, value, onChange, hint, rows = 3 }: { label: string; id: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number }) {
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between"><Label htmlFor={id} className="text-xs uppercase tracking-wide text-muted-foreground">{label}</Label><Polish id={id} value={value} onChange={onChange} /></div>
@@ -43,7 +43,7 @@ function Area({ label, id, value, onChange, hint, rows = 3 }: { label: string; i
   );
 }
 
-function Lines({ label, items, onChange, id, placeholder }: { label: string; items: string[]; onChange: (v: string[]) => void; id: string; placeholder: string }) {
+export function Lines({ label, items, onChange, id, placeholder }: { label: string; items: string[]; onChange: (v: string[]) => void; id: string; placeholder: string }) {
   return (
     <div className="space-y-2">
       <Label className="text-xs uppercase tracking-wide text-muted-foreground">{label}</Label>
@@ -58,7 +58,7 @@ function Lines({ label, items, onChange, id, placeholder }: { label: string; ite
   );
 }
 
-const strip = (d: Doc): DocumentIn => {
+export const strip = (d: Doc): DocumentIn => {
   const { id: _i, user_id: _u, version: _v, kb_version: _k, created_at: _c, updated_at: _up, ...rest } = d;
   return rest;
 };

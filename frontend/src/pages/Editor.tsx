@@ -13,7 +13,7 @@ import { SECTIONS } from "@/components/DocFields";
 import { Chat, RedPen, RewriteTool } from "@/components/Panels";
 import { MemberGate } from "@/components/AppShell";
 import { apiBlob, apiGet, apiPost, apiPut, downloadBlob, errorMessage } from "@/lib/api";
-import { inspect, newDoc, statusFromInspection, STATUS_LABEL, TYPE_META } from "@/lib/engine";
+import { GUIDED_PATH, inspect, newDoc, statusFromInspection, STATUS_LABEL, TYPE_META } from "@/lib/engine";
 import { loadDraft, saveDraft, useAccess, usePrefs } from "@/lib/store";
 import type { Doc, DocType, DocumentIn, DocumentVersion } from "@/lib/types";
 
@@ -114,7 +114,7 @@ export default function Editor() {
         <p className="text-xs uppercase tracking-widest text-muted-foreground">Document type</p>
         <Select value={doc.doc_type} onValueChange={(v: string) => { if (window.confirm("Switch type? Your fields are kept; the layout changes.")) patch({ doc_type: v as DocType }); }}>
           <SelectTrigger data-testid="editor-doc-type" className="w-full"><SelectValue>{(v) => TYPE_META[v as DocType]?.label}</SelectValue></SelectTrigger>
-          <SelectContent>{(Object.keys(TYPE_META) as DocType[]).filter((t) => t !== "decision_paper").map((t) => <SelectItem key={t} value={t}>{TYPE_META[t].label}</SelectItem>)}</SelectContent>
+          <SelectContent>{(Object.keys(TYPE_META) as DocType[]).filter((t) => !GUIDED_PATH[t]).map((t) => <SelectItem key={t} value={t}>{TYPE_META[t].label}</SelectItem>)}</SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">Governing: {TYPE_META[doc.doc_type].authority}</p>
       </div>

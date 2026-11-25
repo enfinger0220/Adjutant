@@ -157,6 +157,7 @@ DOC_TYPES = [
     {"id": "memo_from_to", "label": "From-To Memorandum", "category": "Foundational Naval Correspondence", "authority": "SECNAV M-5216.5 Ch on memoranda", "available": True},
     {"id": "endorsement", "label": "Endorsement (new-page)", "category": "Foundational Naval Correspondence", "authority": "SECNAV M-5216.5 Ch 2 (endorsements)", "available": True},
     {"id": "decision_paper", "label": "Decision Paper", "category": "Staff Officer Documents", "authority": "Command-specific (no universal format) - verify with your staff secretariat", "available": True},
+    {"id": "info_paper", "label": "Information Paper", "category": "Staff Officer Documents", "authority": "Command-specific (no universal format) - verify with your staff secretariat", "available": True},
     {"id": "loi", "label": "Letter of Instruction", "category": "Orders and Directives", "authority": "MCO 5215.1 series / command guidance", "available": False},
     {"id": "opord", "label": "OPORD formatting workspace", "category": "Orders and Planning", "authority": "MCWP 5-10", "available": False},
     {"id": "award_citation", "label": "Award citation / Summary of Action", "category": "Awards and Recognition", "authority": "SECNAV M-1650.1 / MCO 1650.19 series", "available": False},

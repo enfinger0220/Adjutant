@@ -10,7 +10,7 @@ import DocPreview from "@/components/DocPreview";
 import { AddressSection, BodySection, HeaderSection, Hint, RefEnclSection, SignatureSection, SubjectSection } from "@/components/DocFields";
 import { Readiness } from "@/components/Panels";
 import { apiPost, errorMessage } from "@/lib/api";
-import { inspect, newDoc, sensitiveScan, statusFromInspection, TYPE_META, uid } from "@/lib/engine";
+import { GUIDED_PATH, inspect, newDoc, sensitiveScan, statusFromInspection, TYPE_META, uid } from "@/lib/engine";
 import { saveDraft, useAccess, usePrefs, useProfile } from "@/lib/store";
 import type { Doc, DocType, DocumentIn, DraftOut } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ const QUESTIONS: Record<DocType, string[]> = {
   memo_from_to: ["Purpose of the memorandum", "Key details", "Action requested"],
   endorsement: ["Which letter are you endorsing?", "Comments you want to include (leave the recommendation to the endorser)"],
   decision_paper: [],
+  info_paper: [],
 };
 
 export default function Builder() {
@@ -32,7 +33,7 @@ export default function Builder() {
   const access = useAccess();
   const prefs = usePrefs();
   const profile = useProfile(access.signedIn);
-  const initialType = (params.get("type") as DocType) in TYPE_META && params.get("type") !== "decision_paper" ? (params.get("type") as DocType) : "naval_letter";
+  const initialType = (params.get("type") as DocType) in TYPE_META && !GUIDED_PATH[params.get("type") as DocType] ? (params.get("type") as DocType) : "naval_letter";
   const [doc, setDoc] = useState<DocumentIn>(() => ({ ...newDoc(initialType), subject: params.get("subject") || TYPE_META[initialType].subject }));
   const [step, setStep] = useState(0);
   const [facts, setFacts] = useState(params.get("q") ?? "");
@@ -66,7 +67,7 @@ export default function Builder() {
     { title: "Document", ask: "What are you writing?", body: (
       <div className="grid gap-2 sm:grid-cols-2">
         {(Object.keys(TYPE_META) as DocType[]).map((t) => (
-          <button key={t} data-testid={`builder-type-${t}`} onClick={() => t === "decision_paper" ? nav("/decision") : setDoc((d) => ({ ...newDoc(t), sender: d.sender, recipient: d.recipient, signature: d.signature, letterhead: d.letterhead }))}
+          <button key={t} data-testid={`builder-type-${t}`} onClick={() => GUIDED_PATH[t] ? nav(GUIDED_PATH[t]!) : setDoc((d) => ({ ...newDoc(t), sender: d.sender, recipient: d.recipient, signature: d.signature, letterhead: d.letterhead }))}
             className={cn("rounded-lg border p-3 text-left transition-colors hover:border-gold/60", doc.doc_type === t && "border-gold bg-gold/10")}>
             <p className="font-medium">{TYPE_META[t].label}</p><p className="mt-1 text-xs text-muted-foreground">{TYPE_META[t].blurb}</p>
           </button>

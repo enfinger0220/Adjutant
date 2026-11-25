@@ -1,6 +1,6 @@
 // System B (client side): deterministic formatting engine + Red Pen inspector.
 // No generative AI is used anywhere in this file - it runs fully in the browser.
-import type { DecisionPaper, DocType, DocumentIn, Paragraph, Profile } from "./types";
+import type { DecisionPaper, DocType, DocumentIn, InfoPaper, Paragraph, Profile } from "./types";
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -35,7 +35,13 @@ export const TYPE_META: Record<DocType, TypeMeta> = {
   decision_paper: { label: "Decision Paper", short: "Decision Paper", subject: "", ssic: "", authority: "Command-specific format - verify with your staff secretariat",
     addressed: true, letterhead: false, endorsement: false, heading: "DECISION PAPER", blurb: "Ask a decision-maker to choose among alternatives. The decision block is always left unselected.",
     starter: [] },
+  info_paper: { label: "Information Paper", short: "Information Paper", subject: "", ssic: "", authority: "Command-specific format - verify with your staff secretariat",
+    addressed: true, letterhead: false, endorsement: false, heading: "INFORMATION PAPER", blurb: "Brief a leader on a topic: purpose, key points, discussion and way ahead. No decision requested.",
+    starter: [] },
 };
+
+/** Document types built in their own guided page instead of the general builder/editor. */
+export const GUIDED_PATH: Partial<Record<DocType, string>> = { decision_paper: "/decision", info_paper: "/info-paper" };
 
 export function newDoc(type: DocType, profile?: Partial<Profile>): DocumentIn {
   const m = TYPE_META[type];
@@ -48,6 +54,7 @@ export function newDoc(type: DocType, profile?: Partial<Profile>): DocumentIn {
     signature: { name: profile?.signer_name ?? "", title: profile?.signer_title ?? "", by_direction: false, by_direction_confirmed: false, acting: false },
     copy_to: [], endorsement_number: 1, basic_letter: "", review_status: "draft", tags: [], favorite: false, archived: false,
     decision: type === "decision_paper" ? newDecision() : null,
+    info: type === "info_paper" ? newInfo() : null,
   };
 }
 
@@ -157,6 +164,12 @@ export function inspect(d: DocumentIn): Inspection {
     check("Regulatory", dp.alternatives.filter((a) => a.title.trim()).length < 2 && { id: "dp-alts", rule: "STAFF", category: "Regulatory", severity: "warning", title: "Fewer than two named alternatives", location: "Alternatives", why: "Decision-makers expect at least two options to compare." });
     check("Regulatory", !dp.decision_required.trim() && { id: "dp-decision", rule: "STAFF", category: "Regulatory", severity: "warning", title: "Decision required is not stated", location: "Purpose", why: "State exactly what you need the decision-maker to decide (BLUF)." });
   }
+  if (d.doc_type === "info_paper" && d.info) {
+    const ip = d.info;
+    check("Regulatory", !ip.purpose.trim() && { id: "ip-purpose", rule: "STAFF", category: "Regulatory", severity: "error", title: "Purpose is not stated", location: "Purpose", why: "Open with one sentence saying what the leader is being informed about (BLUF)." });
+    check("Regulatory", !ip.key_points.some((k) => k.trim()) && { id: "ip-points", rule: "STAFF", category: "Regulatory", severity: "warning", title: "No key points listed", location: "Key points", why: "Leaders read the key points first; list the two to five things they must know." });
+    check("Writing", /\b(request (your )?(approval|decision)|approve|disapprove|decision required)\b/i.test([ip.purpose, ip.discussion, ip.way_ahead].join(" ")) && { id: "ip-ask", rule: "STAFF", category: "Writing", severity: "info", title: "Wording asks for a decision", location: "Body", why: "An information paper informs only. If you need a decision, use the Decision Paper builder." });
+  }
   // writing
   const long = d.paragraphs.filter((p) => p.text.split(/[.!?]\s/).some((s) => s.split(/\s+/).length > 35));
   check("Writing", long.length > 0 && { id: "long", rule: "R-STYLE-01", category: "Writing", severity: "info", title: `${long.length} paragraph(s) contain sentences over 35 words`, location: "Body", why: "Shorter sentences are easier for decision-makers to read." });
@@ -248,6 +261,7 @@ export function classifyLocally(text: string): LocalRec {
     return { type: "loa", reason: "\"LOA\" has several meanings.", ambiguous: { term: "LOA", options: [
       { label: "Letter of Appreciation", type: "loa" }, { label: "Letter of Appointment", type: "appointment" },
       { label: "Letter of Authorization", type: "naval_letter" }, { label: "Letter of Agreement", type: "naval_letter" }, { label: "Line of Accounting (not a letter)", type: null }] } };
+  if (/info(rmation)? paper|inform (my|the) (commander|co|leadership)|update (my|the) (commander|co) on/.test(t)) return { type: "info_paper", reason: "You described briefing a leader without asking for a decision." };
   if (/decision paper|recommend a decision|brief my (commander|co)|need .* to decide/.test(t)) return { type: "decision_paper", reason: "You described asking a leader to decide among options." };
   if (/apprecia|recogni|thank|volunteer/.test(t)) return { type: "loa", reason: "You described recognizing someone's contribution." };
   if (/appoint|designat|assign .* as|custodian|representative|coordinator/.test(t)) return { type: "appointment", reason: "You described assigning someone to a duty or position." };
@@ -295,4 +309,19 @@ export function composeDecision(dp: DecisionPaper): Paragraph[] {
   return out;
 }
 
-export const editPath = (d: { id: string; doc_type: DocType }) => (d.doc_type === "decision_paper" ? `/decision/${d.id}` : `/editor/${d.id}`);
+// ---------------- Information paper composition (deterministic) ----------------
+export const newInfo = (): InfoPaper => ({ purpose: "", key_points: ["", ""], discussion: "", way_ahead: "" });
+
+export function composeInfo(ip: InfoPaper): Paragraph[] {
+  const out: Paragraph[] = [];
+  const add = (level: number, text: string) => out.push({ id: uid(), level, text });
+  add(0, `PURPOSE.  ${ip.purpose.trim() || "[STATE WHAT THE LEADER IS BEING INFORMED ABOUT]"}`);
+  const pts = ip.key_points.map((k) => k.trim()).filter(Boolean);
+  if (pts.length === 1) add(0, `KEY POINTS.  ${pts[0]}`);
+  else if (pts.length) { add(0, "KEY POINTS."); pts.forEach((k) => add(1, k)); }
+  if (ip.discussion.trim()) add(0, `DISCUSSION.  ${ip.discussion.trim()}`);
+  if (ip.way_ahead.trim()) add(0, `WAY AHEAD.  ${ip.way_ahead.trim()}`);
+  return out;
+}
+
+export const editPath = (d: { id: string; doc_type: DocType }) => (GUIDED_PATH[d.doc_type] ? `${GUIDED_PATH[d.doc_type]}/${d.id}` : `/editor/${d.id}`);

@@ -1,5 +1,5 @@
 // Hand-written mirrors of backend Pydantic models (models/document.py, routers/*.py).
-export type DocType = "naval_letter" | "loa" | "appointment" | "memo_mfr" | "memo_from_to" | "endorsement" | "decision_paper";
+export type DocType = "naval_letter" | "loa" | "appointment" | "memo_mfr" | "memo_from_to" | "endorsement" | "decision_paper" | "info_paper";
 export type ReviewStatus = "draft" | "missing_info" | "corrections_required" | "checks_passed" | "ready_for_review" | "user_reviewed";
 
 export interface Paragraph { id: string; level: number; text: string }
@@ -30,6 +30,7 @@ export interface DocumentIn {
   favorite: boolean;
   archived: boolean;
   decision: DecisionPaper | null;
+  info: InfoPaper | null;
 }
 
 export interface Doc extends DocumentIn {
@@ -72,6 +73,7 @@ export interface AuditRow { actor: string; action: string; target: string; at: s
 export interface CorrectionRow { topic: string; detail: string; source: string; status: string; created_at: string }
 
 export interface Alternative { title: string; description: string; advantages: string; disadvantages: string; cost: string }
+export interface InfoPaper { purpose: string; key_points: string[]; discussion: string; way_ahead: string }
 export interface DecisionPaper {
   decision_required: string; purpose: string; background: string; facts: string[]; assumptions: string[]; alternatives: Alternative[];
   personnel: string; risks: string; coordination: string; recommendation: string; decision_date: string; options: string[];
