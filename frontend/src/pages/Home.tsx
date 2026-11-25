@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, ClipboardCheck, Layers, Trophy, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Layers, Bot, Copy, Download, FileSignature, FileText, Forward, Lightbulb, Loader2, Medal, Search, ScrollText, Sparkles, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +29,6 @@ const ACTIONS: { title: string; code: string; to: string; icon: typeof FileText;
   { title: "Generate an Appointment Letter", code: "Additional duties", to: "/create?type=appointment", icon: UserCheck, id: "appointment" },
   { title: "Create a Decision Paper", code: "Staff Officer Center", to: "/decision", icon: ClipboardCheck, id: "decision" },
   { title: "Bulk Letters of Appreciation", code: "CSV to ZIP", to: "/bulk", icon: Layers, id: "bulk" },
-  { title: "Daily Format Challenge", code: "Writing Academy", to: "/academy", icon: Trophy, id: "academy" },
   { title: "Upload and Fix a Document", code: "The Red Pen", to: "/inspector", icon: FileSignature, id: "repair" },
   { title: "Ask the AI Adjutant", code: "Gemini 3 Flash", to: "/assistant", icon: Bot, id: "assistant" },
   { title: "Find an SSIC", code: "SECNAV M-5210.2", to: "/library?tab=ssic", icon: Search, id: "ssic" },

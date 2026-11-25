@@ -76,9 +76,3 @@ export interface DecisionPaper {
   decision_required: string; purpose: string; background: string; facts: string[]; assumptions: string[]; alternatives: Alternative[];
   personnel: string; risks: string; coordination: string; recommendation: string; decision_date: string; options: string[];
 }
-export interface ChallengeStatement { id: string; text: string }
-export interface Challenge { id: string; day: string; title: string; lines: string[]; statements: ChallengeStatement[] }
-export interface ChallengeFeedback { id: string; text: string; is_error: boolean; selected: boolean; explanation: string; rule: string }
-export interface Badge { name: string; requirement: string; earned: boolean }
-export interface Progress { tracked: boolean; streak: number; best_streak: number; total: number; perfect: number; today_done: boolean; badges: Badge[] }
-export interface ChallengeResult { score: number; total: number; perfect: boolean; feedback: ChallengeFeedback[]; progress: Progress }

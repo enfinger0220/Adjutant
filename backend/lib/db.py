@@ -27,7 +27,6 @@ INDEXES: dict[str, list[IndexModel]] = {
     "rule_reviews": [IndexModel([("rule_id", ASCENDING)], name="rule_id", unique=True)],
     "audit_log": [IndexModel([("at", DESCENDING)], name="at")],
     "corrections": [IndexModel([("created_at", DESCENDING)], name="created_at")],
-    "challenge_attempts": [IndexModel([("user_id", ASCENDING), ("day", ASCENDING)], name="user_day", unique=True)],
 }
 
 

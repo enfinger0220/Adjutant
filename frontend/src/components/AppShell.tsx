@@ -18,7 +18,6 @@ const NAV = [
   { to: "/assistant", label: "AI Assistant", id: "assistant" },
   { to: "/inspector", label: "Formatting Inspector", id: "inspector" },
   { to: "/library", label: "Reference Library", id: "library" },
-  { to: "/academy", label: "Academy", id: "academy" },
   { to: "/settings", label: "Settings", id: "settings" },
 ];
 

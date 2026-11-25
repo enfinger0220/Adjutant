@@ -195,9 +195,8 @@ const STATUS_ROWS: [string, string][] = [
   ["Upload & repair (.txt, .docx, pasted text)", "Functional - PDF/image upload not yet implemented"], ["Authoritative source registry & admin rule review", "Functional - no rules approved yet"],
   ["Membership billing (Stripe)", "Functional when the owner's Stripe key is configured"], ["Full manual ingestion / regulatory coverage matrix", "Blocked by missing verified source material"],
   ["Decision papers", "Functional - command-specific format, verify locally"], ["Bulk Letters of Appreciation (CSV to ZIP of DOCX)", "Functional"],
-  ["Daily Spot the Formatting Error challenge, streaks, badges", "Functional"],
   ["LOI, OPORD workspace, awards center, PA products", "Not yet implemented (Phase 3)"], ["Routing builder, packages, collaboration", "Not yet implemented (Phase 4)"],
-  ["Full Writing Academy courses, other challenge types", "Not yet implemented (Phase 5)"], ["Offline PWA mode, voice input", "Not yet implemented"],
+  ["Offline PWA mode, voice input", "Not yet implemented"],
 ];
 
 export function Status() {
