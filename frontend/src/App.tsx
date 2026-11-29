@@ -11,7 +11,8 @@ import { AwardsHub, AwardWriter } from "@/pages/Awards";
 import AwardTracker from "@/pages/Tracker";
 import Bulk from "@/pages/Bulk";
 import { Documents, Templates } from "@/pages/Workspace";
-import { Assistant, Inspector, Library } from "@/pages/Tools";
+import { Assistant, Library } from "@/pages/Tools";
+import RedPenPage from "@/pages/RedPen";
 import { Admin, AuthPage, Legal, Membership, MembershipSuccess, Settings, Status } from "@/pages/Account";
 
 export default function App() {
@@ -37,7 +38,7 @@ export default function App() {
           <Route path="/documents" element={<Documents />} />
           <Route path="/templates" element={<Templates />} />
           <Route path="/assistant" element={<Assistant />} />
-          <Route path="/inspector" element={<Inspector />} />
+          <Route path="/inspector" element={<RedPenPage />} />
           <Route path="/library" element={<Library />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/membership" element={<Membership />} />

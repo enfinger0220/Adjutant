@@ -91,6 +91,13 @@ export interface DueItem extends TrackedMarineIn { id: string; doc_id: string; d
 export interface TrackerSettings { lead_days: Record<TrackedAward, number>; weekly_email: boolean }
 export interface TrackerList { today: string; items: DueItem[]; settings: TrackerSettings }
 export interface TestEmailOut { sent: boolean; detail: string }
+export interface RedPenFinding { id: string; rule: string; severity: "error" | "warning" | "info"; title: string; detail: string; cite: string; paragraph: number | null; fixable: boolean; fix: string | null }
+export interface RedPenParagraph { i: number; text: string; role: string; start: number; align: string }
+export interface RedPenSummary { errors: number; warnings: number; info: number; checks_run: number; score: number }
+export interface RedPenReport {
+  findings: RedPenFinding[]; paragraphs: RedPenParagraph[]; summary: RedPenSummary;
+  manual: { title: string; edition: string; url: string }; marine_supplement_loaded: boolean; layout_checked: boolean;
+}
 export interface TalkingPoint { text: string; subs: string[] }
 export interface PointPaper { bottom_line: string; points: TalkingPoint[] }
 export interface PageCount { pages: number }

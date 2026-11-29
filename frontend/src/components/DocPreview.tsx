@@ -29,7 +29,11 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
   const sig = [(s.name || "[SIGNER NAME]").toUpperCase(), s.acting ? "Acting" : "", s.title, s.by_direction && s.by_direction_confirmed ? "By direction" : ""].filter(Boolean);
   return (
     <div style={{ transform: `scale(${scale})`, transformOrigin: "top center" }} className="mx-auto w-fit">
-      <article className="paper" data-testid="document-preview" aria-label="Document page preview">
+      <article className="paper relative" data-testid="document-preview" aria-label="Document page preview">
+        {meta.letterhead && (
+          /* 1-inch seal, 1/2 inch from the upper-left and top edges of the sheet (SECNAV M-5216.5 ch 2 para 12b(1); App C para 1b) */
+          <img src="/dow-seal.png" alt="Department of War seal" data-testid="preview-seal" className="pointer-events-none absolute select-none" style={{ left: "0.5in", top: "0.5in", width: "1in", height: "1in" }} />
+        )}
         {meta.letterhead && (
           <div className="text-center">
             {(letterhead.length ? letterhead : [doc.service === "USMC" ? "UNITED STATES MARINE CORPS" : "DEPARTMENT OF THE NAVY"]).map((l, i) => (
@@ -51,12 +55,9 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
           </div>
         )}
         <div className="mt-[1.15em]" data-testid="preview-subject"><Labeled label="Subj:" lines={[(doc.subject || "[INSERT SUBJECT]").toUpperCase()]} /></div>
-        {(refs.length > 0 || encl.length > 0) && (
-          <div className="mt-[1.15em]">
-            {refs.length > 0 && <Labeled label="Ref:" lines={refs.map((r, i) => `(${refLetter(i)}) ${r}`)} />}
-            {encl.length > 0 && <Labeled label="Encl:" lines={encl.map((e, i) => `(${i + 1}) ${e}`)} />}
-          </div>
-        )}
+        {/* Ref: second line below Subj (para 7-2.10c); Encl: second line below the previous heading (para 7-2.11b) */}
+        {refs.length > 0 && <div className="mt-[1.15em]"><Labeled label="Ref:" lines={refs.map((r, i) => `(${refLetter(i)}) ${r}`)} /></div>}
+        {encl.length > 0 && <div className="mt-[1.15em]"><Labeled label="Encl:" lines={encl.map((e, i) => `(${i + 1}) ${e}`)} /></div>}
         <div className="mt-[1.15em]">
           {doc.paragraphs.map((p, i) => (
             <p key={p.id} style={{ textIndent: `${p.level * 0.25}in`, marginBottom: "1.15em" }} data-testid={`preview-paragraph-${i}`}>

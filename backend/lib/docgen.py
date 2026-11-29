@@ -2,6 +2,7 @@
 No generative AI is involved here; every measurement comes from lib.knowledge RULES."""
 
 import io
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from docx import Document as Docx
@@ -56,6 +57,44 @@ def para_labels(d: dict, paragraphs: list[dict]) -> list[str]:
     return number_paragraphs(paragraphs)
 
 
+SEAL_PATH = Path(__file__).resolve().parent.parent / "data" / "assets" / "dow_seal_300.png"
+SEAL_IN, SEAL_OFFSET_IN = 1.0, 0.5  # 1-inch seal, 1/2 inch from the upper-left and top edges (SECNAV M-5216.5 ch 2 para 12b(1); App C para 1b)
+
+
+def _anchor_seal(par):
+    """Float the 1-inch seal at 0.5 in from the page's left and top edges, in front of text, without moving any text."""
+    run = par.add_run()
+    run.add_picture(str(SEAL_PATH), width=Inches(SEAL_IN), height=Inches(SEAL_IN))
+    inline = run._r.find(f".//{qn('wp:inline')}")
+    emu = lambda inches: str(int(inches * 914400))  # noqa: E731
+    anchor = OxmlElement("wp:anchor")
+    for k, v in {"distT": "0", "distB": "0", "distL": "0", "distR": "0", "simplePos": "0", "relativeHeight": "251659264",
+                 "behindDoc": "0", "locked": "1", "layoutInCell": "1", "allowOverlap": "1"}.items():
+        anchor.set(k, v)
+    sp = OxmlElement("wp:simplePos")
+    sp.set("x", "0")
+    sp.set("y", "0")
+    anchor.append(sp)
+    for tag, rel in (("wp:positionH", "page"), ("wp:positionV", "page")):
+        pos = OxmlElement(tag)
+        pos.set("relativeFrom", rel)
+        off = OxmlElement("wp:posOffset")
+        off.text = emu(SEAL_OFFSET_IN)
+        pos.append(off)
+        anchor.append(pos)
+    anchor.append(inline.find(qn("wp:extent")))
+    eff = OxmlElement("wp:effectExtent")
+    for k in ("l", "t", "r", "b"):
+        eff.set(k, "0")
+    anchor.append(eff)
+    anchor.append(OxmlElement("wp:wrapNone"))
+    for tag in ("wp:docPr", "wp:cNvGraphicFramePr", "a:graphic"):
+        el = inline.find(qn(tag))
+        if el is not None:
+            anchor.append(el)
+    inline.getparent().replace(inline, anchor)
+
+
 def default_letterhead(d: dict) -> list[str]:
     lines = [l for l in d.get("letterhead", []) if l.strip()]
     if lines:
@@ -94,17 +133,16 @@ def header_blocks(d: dict):
         vias = [v for v in d.get("via", []) if v.strip()]
         if vias:
             labeled.append(("Via:", [f"({i + 1}) {v}" if len(vias) > 1 else v for i, v in enumerate(vias)]))
-    blocks.append(("labeled", labeled))
+    if labeled:
+        blocks.append(("labeled", labeled))
     blocks.append(("labeled", [("Subj:", [(d.get("subject") or "[INSERT SUBJECT]").upper()])]))
     refs = [r for r in d.get("references", []) if r.strip()]
     encl = [e for e in d.get("enclosures", []) if e.strip()]
-    ref_enc = []
+    # "Ref:" is on the second line below the subject; "Encl:" on the second line below the previous heading (para 7-2.10c, 7-2.11b)
     if refs:
-        ref_enc.append(("Ref:", [f"({_alpha(i + 1)}) {r}" for i, r in enumerate(refs)]))
+        blocks.append(("labeled", [("Ref:", [f"({_alpha(i + 1)}) {r}" for i, r in enumerate(refs)])]))
     if encl:
-        ref_enc.append(("Encl:", [f"({i + 1}) {e}" for i, e in enumerate(encl)]))
-    if ref_enc:
-        blocks.append(("labeled", ref_enc))
+        blocks.append(("labeled", [("Encl:", [f"({i + 1}) {e}" for i, e in enumerate(encl)])]))
     return blocks
 
 
@@ -138,7 +176,7 @@ def _add_numbering(docx) -> int:
     for i, (fmt, text) in enumerate(NUM_FORMATS):
         lvl = OxmlElement("w:lvl")
         lvl.set(qn("w:ilvl"), str(i))
-        for tag, val in (("w:start", "1"), ("w:numFmt", fmt), ("w:suff", "nothing"), ("w:lvlText", text + "  "), ("w:lvlJc", "left")):
+        for tag, val in (("w:start", "1"), ("w:numFmt", fmt), ("w:suff", "nothing"), ("w:lvlText", text + (" " if text.startswith("(") else "  ")), ("w:lvlJc", "left")):
             el = OxmlElement(tag)
             el.set(qn("w:val"), val)
             lvl.append(el)
@@ -236,6 +274,8 @@ def build_docx(d: dict) -> bytes:
             for i, line in enumerate(payload):
                 p = docx.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                if i == 0 and SEAL_PATH.exists():
+                    _anchor_seal(p)
                 r = p.add_run(line.upper())
                 r.font.size = Pt(10 if i == 0 else 8)
                 r.bold = i == 0
@@ -257,7 +297,9 @@ def build_docx(d: dict) -> bytes:
     docx.add_paragraph()
     paras = d.get("paragraphs", []) or [{"level": 0, "text": "[ADD BODY TEXT]"}]
     bullets = d.get("doc_type") == "point_paper"
-    for p, label in zip(paras, para_labels(d, paras)):
+    for n, (p, label) in enumerate(zip(paras, para_labels(d, paras))):
+        if n:
+            docx.add_paragraph()  # one blank line between paragraphs (para 7-2.13)
         lvl = max(0, min(3, int(p.get("level", 0))))
         if bullets:
             par = docx.add_paragraph(f"{label}  {p.get('text', '')}")
@@ -265,7 +307,6 @@ def build_docx(d: dict) -> bytes:
         else:
             par = docx.add_paragraph(p.get("text", ""))
             _set_num(par, num_id, lvl)
-        par.paragraph_format.space_after = Pt(12)
         par.paragraph_format.widow_control = True
 
     for _ in range(3):
@@ -367,7 +408,13 @@ def build_pdf(d: dict) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=inch, rightMargin=inch, topMargin=inch, bottomMargin=inch,
                             title=d.get("title", "Correspondence"), author="")
-    doc.build(story, onLaterPages=later)
+    has_letterhead = any(kind == "letterhead" for kind, _ in header_blocks(d))
+
+    def first_page(canvas, doc):
+        if has_letterhead and SEAL_PATH.exists():
+            canvas.drawImage(str(SEAL_PATH), SEAL_OFFSET_IN * inch, (11 - SEAL_OFFSET_IN - SEAL_IN) * inch, SEAL_IN * inch, SEAL_IN * inch, mask="auto")
+
+    doc.build(story, onFirstPage=first_page, onLaterPages=later)
     return buf.getvalue()
 
 

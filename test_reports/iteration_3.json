@@ -1,0 +1,110 @@
+{
+  "iteration": 3,
+  "summary": {
+    "passed": 12,
+    "failed": 0,
+    "flaky": 0,
+    "blocked": 0,
+    "test_error": 0
+  },
+  "bugs": [],
+  "action_items": [
+    "Known limitation (carried from prior iterations, reconfirmed): Clerk sign-in tickets embedded in persisted auth-gated browser checks (redpen-member-download-buttons, redpen-my-documents-clean-letter) are single-use/short-lived (~1hr). A bare re-run by name will fail once the embedded ticket is stale/consumed - regenerate a ticket with `python /app/backend/tests/make_test_users.py` and resend the full script (not just the name) when retesting after this session."
+  ],
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "Red Pen Word upload (guest allowed), citations shown, finding click highlights line, guest sees member-gate instead of download buttons",
+      "name": "redpen-word-upload-guest-flow",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On /inspector (Word file tab), ticked redpen-ack, uploaded /tmp/bad.docx; redpen-summary and redpen-findings appeared; findings text matched /SECNAV M-5216\\.5.*\\(p\\. \\d+-\\d+\\)/; guest saw data-testid=member-gate and redpen-downloads count=0; clicking first finding (redpen-finding-*) scrolled/highlighted its redpen-line-N"
+    },
+    {
+      "criterion": "Upload validation: .txt -> 415, non-docx renamed .docx -> 422, real bad file cites SECNAV paragraphs",
+      "name": "test_tscheck_redpen_upload_validation.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/docx with notes.txt -> 415; with fake.docx (non-zip bytes) -> 422; with real /tmp/bad.docx -> 200, findings include cite matching 'SECNAV M-5216.5 ... (p. 7-1)' and titles mention margin + Calibri"
+    },
+    {
+      "criterion": "Guests cannot download marked-up files: POST /api/redpen/docx/markup without auth -> 401",
+      "name": "test_tscheck_redpen_markup_auth.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/docx/markup (no Authorization header) with /tmp/bad.docx -> 401"
+    },
+    {
+      "criterion": "Member download: Word file with Red Pen comments; downloads <name>_red-pen.docx with word/comments.xml authored 'The Adjutant Red Pen'; document text unchanged",
+      "name": "test_tscheck_redpen_markup_comments.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/docx/markup?mode=comments (admin auth) on bad.docx -> 200, Content-Disposition 'bad_red-pen.docx'; zip contains word/comments.xml containing 'The Adjutant Red Pen'; paragraph texts identical to original upload"
+    },
+    {
+      "criterion": "Member download of Word file with comments - UI download trigger",
+      "name": "redpen-member-download-buttons",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed in via fresh Clerk ticket; uploaded bad.docx; redpen-downloads visible (no member gate); clicking redpen-download-comments triggered a download named *_red-pen.docx; clicking redpen-download-fixed triggered *_corrected.docx"
+    },
+    {
+      "criterion": "Corrected Word file: re-uploading shows far fewer findings; layout fixed; content-only issues (uncited ref, complimentary close, rank in signature) remain",
+      "name": "test_tscheck_redpen_corrected_file.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "mode=fix download named bad_corrected.docx; re-POSTed to /redpen/docx: total finding count dropped (e.g. from 83 checks worth of issues to 6 errors+1 info); no margin/Calibri findings remain; 'Reference (a) is never mentioned', 'Complimentary close', and a rank-in-signature finding persisted"
+    },
+    {
+      "criterion": "Paste text tab: 'Try a training example' / POST /api/redpen/text with layout_checked=false; 'Rebuild it in the editor' opens /editor",
+      "name": "redpen-paste-training-example",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Clicked redpen-sample on Paste text tab; redpen-summary text matched 'Pasted text has no page layout...'; redpen-open-editor navigated to /editor"
+    },
+    {
+      "criterion": "Paste text tab (API): layout_checked=false, no layout (margin) findings",
+      "name": "test_tscheck_redpen_text.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/text with a sample letter -> 200, layout_checked:false, findings present, no 'margin' titles"
+    },
+    {
+      "criterion": "My documents tab: signed-in admin's clean naval letter (valid SSIC/date/subject/cited ref/signer) produces 0 must-fix findings",
+      "name": "redpen-my-documents-clean-letter",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Built+saved a naval letter in /editor (tscheck-redpen-clean-*) with SSIC 1500, date '5 Nov 26', cited Ref (a), signer J. M. SMITH; on /inspector My documents tab selected it; redpen-summary text did not match /must fix/i"
+    },
+    {
+      "criterion": "My documents tab (API): clean letter -> 0 errors; staff-paper doc_type rejected",
+      "name": "test_tscheck_redpen_document.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/document with clean naval_letter payload -> 200, summary.errors==0; POST with doc_type=info_paper -> 422"
+    },
+    {
+      "criterion": "Generator compliance (regression): blank line between Ref/Encl and between body paragraphs in exported Word letters",
+      "name": "test_tscheck_redpen_generator_compliance.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Created+exported a naval_letter with references+enclosures+2 body paragraphs; python-docx paragraph list showed Encl: two paragraphs after Ref: with an empty paragraph between, and the second body paragraph two slots after the first with an empty paragraph between; fixture deleted after assertion"
+    },
+    {
+      "criterion": "Red Pen reachable via public ingress URL (integration sanity)",
+      "name": "redpen-public-preview-upload",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Via https://mil-correspondence--481rhy9k.preview.emergentagent.com/inspector, uploaded bad.docx as guest; findings rendered with a SECNAV M-5216.5 citation matching the paragraph+page pattern"
+    }
+  ],
+  "notes": [
+    "Briefing's acceptance_matrix has 8 criteria; several have both a UI facet and a pure-API facet (upload+citations, member comments download, corrected-file reupload, paste-text, my-documents, markup-auth-401, upload-validation, generator-compliance), so coverage is 12 checks[] entries (6 browser + 6 backend pytest files covering 10 individual pytest test cases), all passed. This exceeds 8 criteria as noted per instructions.",
+    "Marine Corps supplement MCO 5216.20B is intentionally not loaded per spec_deviations; verified via GET /redpen/docx report field marine_supplement_loaded=false and the UI text 'Marine Corps supplement (MCO 5216.20B) not yet loaded...' is shown in the Score component - not re-tested as a separate artifact since it was already an acknowledged deviation, not a criterion.",
+    "Confirmed /tmp/bad.docx matches the briefing's description (1.25in margins, Calibri, right-aligned date with leading zero, blank line between From/To, lowercase subject with trailing period, uncited Ref (a)/Encl (1), single subparagraph, informal complimentary close + rank in signature at left margin) via the full finding list returned by POST /redpen/docx.",
+    "One early test-authoring mistake (not an app bug): a naive regex over word/document.xml missed self-closing <w:p/> blank paragraphs, which initially looked like a missing-blank-line regression. Re-checked with python-docx (reads via the real OOXML parser) and confirmed the generator does insert the blank paragraph between Ref/Encl and between body paragraphs correctly - captured as the passing test_tscheck_redpen_generator_compliance.py.",
+    "Stripe/Google Drive remain intentionally unconfigured per spec_deviations and were not in this iteration's acceptance_matrix; not re-tested (covered in iteration_1).",
+    "All tscheck- fixture rows (documents, uploaded test files) were created fresh by each check/test; the two documents created directly via the API (generator-compliance test's doc, and the earlier manual curl probes outside persisted artifacts) were deleted by their own returned ids. The editor-created letter from redpen-my-documents-clean-letter (title prefixed tscheck-redpen-clean-<timestamp>) is left as same-session residue in the shared admin account's My Documents, consistent with the fixture-discipline allowance for a check's own rows; it does not affect any seeded or pre-existing data.",
+    "Removed stray *.backup files left in /app/.emergent/scripts/checks/ by iterative script edits during this session before finishing."
+  ]
+}
