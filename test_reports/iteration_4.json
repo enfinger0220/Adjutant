@@ -1,0 +1,60 @@
+{
+  "iteration": 4,
+  "mode": "generate",
+  "summary": "Red Pen export gate (editor, My Documents quick-export) and letterhead placement (preview + DOCX export) all verified. Staff-paper regression confirmed unaffected. 7/7 checks passed (1 backend test file with 2 assertions, 6 browser checks).",
+  "passed": 7,
+  "failed": 0,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "Letterhead placement in exports (DOCX header/seal + body sender's symbols; Red Pen on export reports 0 must-fix)",
+      "name": "test_tscheck_letterhead_export.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /documents/{id}/export/docx -> 200 application/vnd.openxmlformats...; docx zip contains word/header2.xml with letterhead text (UNITED STATES NAVY/activity name) and a wrapNone-anchored picture; word/document.xml has ssic '5216' before any letterhead text. POST /redpen/document on the same payload -> summary.errors == 0. 2 passed."
+    },
+    {
+      "criterion": "Red Pen runs before export (editor) - must-fix letter shows confirm with citations; Cancel blocks download, OK proceeds",
+      "name": "redpen-gate-editor-confirms-on-issues",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Naval letter with an uncited reference: clicking Export DOCX in /editor raised window.confirm() message 'The Red Pen found 1 must-fix item against SECNAV M-5216.5: ... SECNAV M-5216.5, para 7-2.10a'. Dismiss -> no download event. Re-click + Accept -> download event fired with *.docx filename."
+    },
+    {
+      "criterion": "Clean letter exports without a prompt",
+      "name": "redpen-gate-clean-letter-no-prompt",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Naval letter with SSIC 5216, date, From/To, caps subject, cited reference (a), filled letterhead, and signer name: Export DOCX in /editor triggered no dialog and a .docx download fired directly."
+    },
+    {
+      "criterion": "Quick export from My Documents also runs the Red Pen",
+      "name": "redpen-gate-documents-quick-export",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Fixture doc tscheck-docs-quickexport-gate (uncited ref) created via POST /documents, deleted via DELETE /documents/{id} after the check. On /documents, the row's Export DOCX icon raised the same 'Red Pen found 1 must-fix item ... SECNAV M-5216.5' confirm; dismiss blocked the download, accept produced a .docx download."
+    },
+    {
+      "criterion": "Letterhead placement in preview (top 0.625in, seal 1x1in @0.5in, bold 10pt first line, smaller lines below, sender's symbols below)",
+      "name": "letterhead-preview-placement",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On /create?type=naval_letter (also re-run against the public ingress URL): preview-seal measured 1x1in at ~0.5in from top-left; preview-letterhead top ~0.625in from page top; first letterhead line bold (fontWeight 700) Arial/Helvetica, later line smaller font-size; preview-ident block renders below the letterhead block."
+    },
+    {
+      "criterion": "Regression: staff papers (info paper) unaffected by the Red Pen export gate",
+      "name": "redpen-gate-staff-paper-no-prompt",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On /info-paper, filled header fields and jumped to the review/export step; clicking Word (.docx) export fired no dialog and produced a .docx download directly, confirming redPenGate is not invoked for info_paper (code only wires it into naval_letter/memo/endorsement/loa/appointment)."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "Sign-in tickets in /tmp/tokens.json are single-use; each browser check that needs auth required re-running python backend/tests/make_test_users.py for a fresh ticket before every run/re-run. No app bug - noting for future retest efficiency."
+  ],
+  "retest_needed": false,
+  "integration_notes": "No third-party integrations in scope for this iteration's criteria (Stripe/Google Drive unconfigured per spec_deviations and already covered in earlier iterations); nothing new to verify here."
+}

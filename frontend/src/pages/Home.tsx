@@ -1,3 +1,5 @@
+import { redPenGate } from "@/lib/redpenGate";
+import { strip } from "@/pages/Decision";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -149,7 +151,7 @@ export default function Home() {
                 <Badge variant="outline">{STATUS_LABEL[d.review_status]}</Badge>
                 <Link to={editPath(d)} className={buttonVariants({ size: "sm", variant: "outline" })}>Open</Link>
                 <Button size="sm" variant="ghost" onClick={() => dup.mutate(d.id)} aria-label="Duplicate"><Copy /></Button>
-                <Button size="sm" variant="ghost" aria-label="Export DOCX" onClick={async () => { try { downloadBlob(await apiBlob(`/documents/${d.id}/export/docx`), `${d.title}.docx`); } catch (e) { toast.error(errorMessage(e)); } }}><Download /></Button>
+                <Button size="sm" variant="ghost" aria-label="Export DOCX" onClick={async () => { try { if (!(await redPenGate(strip(d)))) return; downloadBlob(await apiBlob(`/documents/${d.id}/export/docx`), `${d.title}.docx`); } catch (e) { toast.error(errorMessage(e)); } }}><Download /></Button>
               </li>
             ))}
           </ul>

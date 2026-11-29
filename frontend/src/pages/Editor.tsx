@@ -1,3 +1,4 @@
+import { redPenGate } from "@/lib/redpenGate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -93,6 +94,7 @@ export default function Editor() {
     setExportFmt(null);
     try {
       let docId = id;
+      if (!(await redPenGate(doc))) return;
       if (!docId || dirty) docId = (await save.mutateAsync()).id;
       const blob = await apiBlob(`/documents/${docId}/export/${fmt}`);
       downloadBlob(blob, `${doc.title.replace(/[^A-Za-z0-9_-]+/g, "_") || "document"}.${fmt}`);

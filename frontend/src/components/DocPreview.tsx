@@ -2,6 +2,10 @@ import { Fragment } from "react";
 import { ORDINALS, paraLabels, refLetter, TYPE_META } from "@/lib/engine";
 import type { DocumentIn } from "@/lib/types";
 
+// Letterhead typography mirrors backend/lib/docgen.py (LH_TOP_IN, LH_SIZES, LH_LEADING).
+const LH_TOP_IN = 0.625;
+const lhSize = (i: number): [number, number] => (i === 0 ? [10, 12] : i === 1 ? [8, 8] : [6, 7.5]);
+
 // Highlights unresolved [PLACEHOLDERS] so they are never mistaken for completed facts.
 function T({ text }: { text: string }) {
   const parts = text.split(/(\[[A-Z][A-Z0-9 ,/."'()-]{2,}\])/g);
@@ -27,6 +31,8 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
   const encl = doc.enclosures.filter((e) => e.trim());
   const s = doc.signature;
   const sig = [(s.name || "[SIGNER NAME]").toUpperCase(), s.acting ? "Acting" : "", s.title, s.by_direction && s.by_direction_confirmed ? "By direction" : ""].filter(Boolean);
+  const lhLines = letterhead.length ? letterhead : [doc.service === "USMC" ? "UNITED STATES MARINE CORPS" : "DEPARTMENT OF THE NAVY"];
+  const lhBottom = LH_TOP_IN + lhLines.reduce((s, _, i) => s + lhSize(i)[1], 0) / 72;
   return (
     <div style={{ transform: `scale(${scale})`, transformOrigin: "top center" }} className="mx-auto w-fit">
       <article className="paper relative" data-testid="document-preview" aria-label="Document page preview">
@@ -35,14 +41,15 @@ export default function DocPreview({ doc, scale = 1 }: { doc: DocumentIn; scale?
           <img src="/dow-seal.png" alt="Department of War seal" data-testid="preview-seal" className="pointer-events-none absolute select-none" style={{ left: "0.5in", top: "0.5in", width: "1in", height: "1in" }} />
         )}
         {meta.letterhead && (
-          <div className="text-center">
-            {(letterhead.length ? letterhead : [doc.service === "USMC" ? "UNITED STATES MARINE CORPS" : "DEPARTMENT OF THE NAVY"]).map((l, i) => (
-              <div key={i} style={{ fontSize: i === 0 ? "10pt" : "8pt", fontWeight: i === 0 ? 700 : 400 }}><T text={l.toUpperCase()} /></div>
+          /* App C para 1d: first line centered 5/8 in from the top edge (10 pt), activity name 8 pt, address 6 pt capitals */
+          <div className="absolute inset-x-0 text-center" style={{ top: `${LH_TOP_IN}in`, fontFamily: "Arial, Helvetica, sans-serif" }} data-testid="preview-letterhead">
+            {lhLines.map((l, i) => (
+              <div key={i} style={{ fontSize: `${lhSize(i)[0]}pt`, lineHeight: `${lhSize(i)[1]}pt`, fontWeight: i === 0 ? 700 : 400 }}><T text={l.toUpperCase()} /></div>
             ))}
           </div>
         )}
         {/* Starts 2 in from the right edge of the page (SECNAV M-5216.5); a long line pushes the block left so it ends at the margin. */}
-        <div style={{ marginLeft: "auto", width: "fit-content", minWidth: "1in", marginTop: meta.letterhead ? "1.15em" : 0 }} data-testid="preview-ident">
+        <div style={{ marginLeft: "auto", width: "fit-content", minWidth: "1in", marginTop: meta.letterhead ? `calc(${Math.max(0, lhBottom - 1)}in + 1.15em)` : 0 }} data-testid="preview-ident">
           {ident.filter(Boolean).map((l, i) => <div key={i}>{l}</div>)}
         </div>
         {meta.endorsement && <p className="mt-[1.15em]"><T text={`${ORDINALS[doc.endorsement_number - 1]} ENDORSEMENT on ${doc.basic_letter || "[IDENTIFY BASIC LETTER]"}`} /></p>}

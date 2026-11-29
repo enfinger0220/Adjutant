@@ -6,7 +6,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from docx import Document as Docx
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
@@ -93,6 +93,22 @@ def _anchor_seal(par):
         if el is not None:
             anchor.append(el)
     inline.getparent().replace(inline, anchor)
+
+
+# Letterhead typography (SECNAV M-5216.5 App C para 1d): first line centered 5/8 in from the top edge in 10-12 pt,
+# activity name 6-9 pt, address 6 pt capitals; Helvetica/Univers-style face; bottom of printing about 1-1/16 in.
+LH_TOP_IN = 0.625
+LH_SIZES = (10, 8, 6)      # first line, activity name, address lines
+LH_LEADING = (12, 8, 7.5)  # exact line height in points
+
+
+def lh_size(i: int) -> tuple[float, float]:
+    k = 0 if i == 0 else 1 if i == 1 else 2
+    return LH_SIZES[k], LH_LEADING[k]
+
+
+def letterhead_bottom_in(n: int) -> float:
+    return LH_TOP_IN + sum(lh_size(i)[1] for i in range(n)) / 72
 
 
 def default_letterhead(d: dict) -> list[str]:
@@ -271,15 +287,24 @@ def build_docx(d: dict) -> bytes:
     first = True
     for kind, payload in header_blocks(d):
         if kind == "letterhead":
+            # printed in the first-page header so it sits at the letterhead positions, not inside the text margins
+            hdr = sec.first_page_header
             for i, line in enumerate(payload):
-                p = docx.add_paragraph()
+                p = hdr.paragraphs[0] if i == 0 else hdr.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                size, lead = lh_size(i)
+                pf = p.paragraph_format
+                pf.space_before = Pt((LH_TOP_IN - 0.5) * 72) if i == 0 else Pt(0)
+                pf.space_after = Pt(0)
+                pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+                pf.line_spacing = Pt(lead)
                 if i == 0 and SEAL_PATH.exists():
                     _anchor_seal(p)
                 r = p.add_run(line.upper())
-                r.font.size = Pt(10 if i == 0 else 8)
-                r.bold = i == 0
-            first = False
+                r.font.name, r.font.size, r.bold = "Arial", Pt(size), i == 0
+                r._r.get_or_add_rPr().rFonts.set(qn("w:hAnsi"), "Arial")
+            docx.add_paragraph()  # sender's symbols start on the second line below the letterhead (para 7-2.3)
+            first = True
             continue
         if not first:
             docx.add_paragraph()
@@ -345,8 +370,6 @@ def build_pdf(d: dict) -> bytes:
     from reportlab.platypus import KeepTogether, Paragraph as P, SimpleDocTemplate, Spacer, Table, TableStyle
 
     base = ParagraphStyle("base", fontName="Times-Roman", fontSize=12, leading=13.8)
-    lh = [ParagraphStyle("lh0", parent=base, fontName="Times-Bold", fontSize=10, leading=11.5, alignment=1),
-          ParagraphStyle("lh1", parent=base, fontSize=8, leading=9.5, alignment=1)]
     sigst = ParagraphStyle("sig", parent=base, leftIndent=SIG_INDENT_IN * inch)
     blank = Spacer(1, 13.8)
     subj = escape((d.get("subject") or "[INSERT SUBJECT]").upper())
@@ -365,11 +388,12 @@ def build_pdf(d: dict) -> bytes:
         return t
 
     first = True
+    letterhead_lines: list[str] = []
     for kind, payload in header_blocks(d):
         if kind == "letterhead":
-            for i, line in enumerate(payload):
-                story.append(P(escape(line.upper()), lh[0 if i == 0 else 1]))
-            first = False
+            letterhead_lines = payload
+            story.append(Spacer(1, (letterhead_bottom_in(len(payload)) - 1) * inch + 13.8))
+            first = True
             continue
         if not first:
             story.append(blank)
@@ -411,6 +435,12 @@ def build_pdf(d: dict) -> bytes:
     has_letterhead = any(kind == "letterhead" for kind, _ in header_blocks(d))
 
     def first_page(canvas, doc):
+        y = (11 - LH_TOP_IN) * inch
+        for n, line in enumerate(letterhead_lines):
+            size, lead = lh_size(n)
+            canvas.setFont("Helvetica-Bold" if n == 0 else "Helvetica", size)
+            canvas.drawCentredString(4.25 * inch, y - size, line.upper())
+            y -= lead
         if has_letterhead and SEAL_PATH.exists():
             canvas.drawImage(str(SEAL_PATH), SEAL_OFFSET_IN * inch, (11 - SEAL_OFFSET_IN - SEAL_IN) * inch, SEAL_IN * inch, SEAL_IN * inch, mask="auto")
 

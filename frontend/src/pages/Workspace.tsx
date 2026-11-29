@@ -1,3 +1,5 @@
+import { redPenGate } from "@/lib/redpenGate";
+import { strip } from "@/pages/Decision";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,7 +58,7 @@ function DocumentList() {
               <p className="text-xs text-muted-foreground">{TYPE_META[d.doc_type].label} · SSIC {d.ssic || "-"} · v{d.version} · {new Date(d.updated_at).toLocaleString()}</p>
             </div>
             <Badge variant="outline">{STATUS_LABEL[d.review_status]}</Badge>
-            <Button size="icon-sm" variant="ghost" aria-label="Export DOCX" onClick={async () => { try { downloadBlob(await apiBlob(`/documents/${d.id}/export/docx`), `${d.title}.docx`); } catch (e) { toast.error(errorMessage(e)); } }}><Download /></Button>
+            <Button size="icon-sm" variant="ghost" aria-label="Export DOCX" onClick={async () => { try { if (!(await redPenGate(strip(d)))) return; downloadBlob(await apiBlob(`/documents/${d.id}/export/docx`), `${d.title}.docx`); } catch (e) { toast.error(errorMessage(e)); } }}><Download /></Button>
             <Button size="icon-sm" variant="ghost" aria-label="Duplicate" data-testid={`doc-duplicate-${d.id}`} onClick={() => dup.mutate(d.id)}><Copy /></Button>
             <Button size="icon-sm" variant="ghost" aria-label="Archive" onClick={() => put.mutate({ ...d, archived: !d.archived })}><Archive /></Button>
             <Button size="icon-sm" variant="ghost" aria-label="Delete" data-testid={`doc-delete-${d.id}`} onClick={() => window.confirm(`Delete "${d.title}" and its versions?`) && del.mutate(d.id)}><Trash2 /></Button>
