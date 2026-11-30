@@ -325,6 +325,12 @@ export function composeDecision(dp: DecisionPaper): Paragraph[] {
   return out;
 }
 
+/** Fill a still-placeholder letterhead (and empty From/code) from the member's saved default unit letterhead. */
+export function withDefaultLetterhead(d: DocumentIn, profile?: Profile | null): DocumentIn | null {
+  if (!profile?.letterhead?.length || !d.letterhead.some((l) => l.startsWith("["))) return null;
+  return { ...d, letterhead: profile.letterhead, service: profile.service, sender: d.sender || profile.sender, originator_code: d.originator_code || profile.originator_code };
+}
+
 // ---------------- Award citation composition (deterministic starter wording) ----------------
 export const newAward = (kind: AwardKind): AwardInfo => ({
   kind, rank: "", name: "", pronoun: "he", unit: "", billet: "", period_from: "", period_to: "", occasion: "", accomplishments: ["", ""], impact: "", citation: "",

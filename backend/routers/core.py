@@ -2,7 +2,9 @@ from datetime import datetime, timezone
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+import uuid
+
+from pydantic import BaseModel, Field
 
 from lib.account import IN_ENV, RANK, ROLES, current_member, effective_role, is_paid, require_role
 from lib.db import db
@@ -103,6 +105,97 @@ async def get_profile(member: dict = Depends(current_member)):
 async def put_profile(body: Profile, member: dict = Depends(current_member)):
     await db.users.update_one({"user_id": member["user_id"]}, {"$set": {"profile": body.model_dump()}})
     return body
+
+
+class LetterheadIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    service: Literal["USMC", "USN"] = "USMC"
+    lines: List[str] = Field(..., min_length=1, max_length=6)
+    sender: str = Field("", max_length=160)
+    originator_code: str = Field("", max_length=40)
+
+
+class Letterhead(LetterheadIn):
+    id: str
+
+
+class LetterheadList(BaseModel):
+    items: List[Letterhead]
+    default_id: str = ""
+
+
+async def _letterheads(user_id: str) -> LetterheadList:
+    u = await db.users.find_one({"user_id": user_id}, {"_id": 0, "letterheads": 1, "letterhead_default": 1}) or {}
+    return LetterheadList(items=[Letterhead(**x) for x in u.get("letterheads", [])], default_id=u.get("letterhead_default", ""))
+
+
+def _clean(body: LetterheadIn) -> dict:
+    lines = [x.strip() for x in body.lines if x.strip()]
+    if not lines or any(len(x) > 80 for x in lines):
+        raise HTTPException(status_code=422, detail="Add 1 to 6 letterhead lines of up to 80 characters (public information only)")
+    from routers.ai import SENSITIVE
+    for rx, label in SENSITIVE:
+        if rx.search(" ".join([*lines, body.name, body.sender, body.originator_code])):
+            raise HTTPException(status_code=422, detail=f"Letterhead appears to contain {label}. Letterheads are public information only.")
+    return {**body.model_dump(), "lines": lines}
+
+
+async def _apply_default(member: dict, lh: dict):
+    """The default unit letterhead feeds the profile, which pre-fills every new letter."""
+    prof = Profile(**(member.get("profile") or {})).model_dump()
+    prof.update({"letterhead": lh["lines"], "service": lh["service"]})
+    if lh.get("sender"):
+        prof["sender"] = lh["sender"]
+    if lh.get("originator_code"):
+        prof["originator_code"] = lh["originator_code"]
+    await db.users.update_one({"user_id": member["user_id"]}, {"$set": {"profile": prof, "letterhead_default": lh["id"]}})
+
+
+@router.get("/me/letterheads", response_model=LetterheadList)
+async def list_letterheads(member: dict = Depends(current_member)):
+    return await _letterheads(member["user_id"])
+
+
+@router.post("/me/letterheads", response_model=LetterheadList)
+async def add_letterhead(body: LetterheadIn, member: dict = Depends(current_member)):
+    current = await _letterheads(member["user_id"])
+    if len(current.items) >= 20:
+        raise HTTPException(status_code=422, detail="You can save up to 20 unit letterheads")
+    lh = {**_clean(body), "id": str(uuid.uuid4())}
+    await db.users.update_one({"user_id": member["user_id"]}, {"$push": {"letterheads": lh}})
+    if not current.items:
+        await _apply_default(member, lh)
+    return await _letterheads(member["user_id"])
+
+
+@router.put("/me/letterheads/{lh_id}", response_model=LetterheadList)
+async def update_letterhead(lh_id: str, body: LetterheadIn, member: dict = Depends(current_member)):
+    lh = {**_clean(body), "id": lh_id}
+    res = await db.users.update_one({"user_id": member["user_id"], "letterheads.id": lh_id}, {"$set": {"letterheads.$": lh}})
+    if not res.matched_count:
+        raise HTTPException(status_code=404, detail="Letterhead not found")
+    if (await _letterheads(member["user_id"])).default_id == lh_id:
+        await _apply_default(member, lh)
+    return await _letterheads(member["user_id"])
+
+
+@router.put("/me/letterheads/{lh_id}/default", response_model=LetterheadList)
+async def default_letterhead(lh_id: str, member: dict = Depends(current_member)):
+    lh = next((x for x in (await _letterheads(member["user_id"])).items if x.id == lh_id), None)
+    if not lh:
+        raise HTTPException(status_code=404, detail="Letterhead not found")
+    await _apply_default(member, lh.model_dump())
+    return await _letterheads(member["user_id"])
+
+
+@router.delete("/me/letterheads/{lh_id}", response_model=LetterheadList)
+async def remove_letterhead(lh_id: str, member: dict = Depends(current_member)):
+    """Member-triggered removal of one saved letterhead from their own settings (documents keep their lines)."""
+    await db.users.update_one({"user_id": member["user_id"]}, {"$pull": {"letterheads": {"id": lh_id}}})
+    cur = await _letterheads(member["user_id"])
+    if cur.default_id == lh_id:
+        await db.users.update_one({"user_id": member["user_id"]}, {"$set": {"letterhead_default": ""}})
+    return await _letterheads(member["user_id"])
 
 
 @router.get("/me/export")

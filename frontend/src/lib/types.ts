@@ -62,6 +62,9 @@ export interface CheckoutOut { checkout_url: string; session_id: string }
 export interface StatusOut { session_id: string; status: string; payment_status: string }
 export interface Profile { greeting: string; service: "USMC" | "USN"; letterhead: string[]; sender: string; originator_code: string; signer_name: string; signer_title: string; tone: string }
 
+export interface LetterheadIn { name: string; service: "USMC" | "USN"; lines: string[]; sender: string; originator_code: string }
+export interface Letterhead extends LetterheadIn { id: string }
+export interface LetterheadList { items: Letterhead[]; default_id: string }
 export interface Recommendation {
   recommended_type: string; label: string; reason: string; alternatives: string[]; authority: string;
   official_form_note: string; complexity: string; needed_info: string[]; clarification: string | null; suggested_subject: string;

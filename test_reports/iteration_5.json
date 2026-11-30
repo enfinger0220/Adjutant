@@ -1,0 +1,82 @@
+{
+  "iteration": 5,
+  "mode": "generate",
+  "summary": "Unit letterhead profiles (Settings CRUD, editor header apply/save, API auth/validation) and continuation-page/Red-Pen-regression criteria exercised. 6 passed, 2 failed (both the same underlying spec gap: 'default letterhead pre-fill' is not wired automatically, and the API does not server-side screen SSN-like letterhead lines even though the UI does).",
+  "passed": 6,
+  "failed": 2,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "Unit letterhead profiles in Settings (add/default-badge/make-default/edit/remove/SSN rejection)",
+      "name": "settings-letterheads-crud",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On /settings: added 'tscheck-1/6 HQ' (4 lines incl. PSC BOX/CAMP LEJEUNE) -> row shows 'Default' badge. Added 'tscheck-Alt HQ' -> no badge. Typed an SSN-shaped line ('123-45-6789') into the new-letterhead form -> toast 'Remove possible sensitive information (SSN)...' and no row created (client-side lib/engine.ts sensitiveScan in components/Letterheads.tsx). Clicked Make default on the second -> badge moved off the first. Edited its name -> updated in place. Removed both with window.confirm accepted -> rows disappeared. Re-ran clean a second time against the public preview URL https://mil-correspondence--481rhy9k.preview.emergentagent.com with identical result."
+    },
+    {
+      "criterion": "Unit letterhead profiles - API-level SSN rejection (same UI criterion, server layer)",
+      "name": "test_tscheck_letterhead_api_auth.py::test_ssn_like_line_rejected_at_api_422",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "POST /me/letterheads with Bearer member token, body {\"name\":\"tscheck-letterhead-ssn\",\"lines\":[\"123-45-6789\"]} -> 200 (expected 422): {\"items\":[{\"name\":\"tscheck-letterhead-ssn\",...,\"lines\":[\"123-45-6789\"],\"id\":\"58500fae-...\"}],\"default_id\":\"58500fae-...\"}. routers/core.py _clean() only checks length/non-empty, never calls the SENSITIVE/screen() regexes used in routers/ai.py. Fixture row deleted and profile.letterhead reset in the test's finally block."
+    },
+    {
+      "criterion": "Letterhead API auth/validation (401 no auth, 422 empty lines, 404 unknown id)",
+      "name": "test_tscheck_letterhead_api_auth.py (other 2 tests)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /me/letterheads (no Authorization) -> 401. POST /me/letterheads {\"name\":\"tscheck-letterhead-empty\",\"lines\":[]} (member bearer) -> 422. PUT /me/letterheads/tscheck-unknown-id-xyz/default (member bearer) -> 404."
+    },
+    {
+      "criterion": "Default letterhead pre-fills new letters",
+      "name": "default-letterhead-prefills-new-letter",
+      "lane": "browser",
+      "status": "failed",
+      "evidence": "Set up via API: POST /me/letterheads created 'tscheck-default-prefill' (4 lines) which auto-became default_id; confirmed GET /me/profile.letterhead equals those 4 lines (correct backend behavior). Navigated to /create?type=naval_letter (fresh draft, no prior localStorage draft): preview-letterhead rendered the hard-coded placeholder 'UNITED STATES MARINE CORPS / [COMMAND NAME] / [PUBLIC MAILING ADDRESS]' instead of the saved default. Root cause (frontend/src/pages/Builder.tsx:39 and Editor.tsx:62): newDoc(type) is called with no profile argument on mount; the default letterhead is only applied if the user manually clicks the 'Use my saved command profile' button (builder-apply-profile) - there is no effect that auto-applies profile.letterhead on first render. Fixture letterhead + profile reset via API in the check's finally block."
+    },
+    {
+      "criterion": "Apply or save a letterhead from the document header",
+      "name": "editor-header-letterhead-apply-and-save",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Created fixture letterhead 'tscheck-editor-apply-source' via API. On /create?type=naval_letter step '2 Sender': selected it from the 'Saved unit letterheads' dropdown -> preview-letterhead updated to show '3D BATTALION, 6TH MARINES'. Edited a letterhead line to a custom value and used 'Save these lines as a unit letterhead' with name 'tscheck-editor-saved-new' -> GET /me/letterheads count went from 1 to 2 and the new entry's lines included the custom line. Both fixtures deleted via API afterward."
+    },
+    {
+      "criterion": "Continuation page subject at 1 inch (DOCX header spacing)",
+      "name": "test_tscheck_continuation_page_subject.py::test_docx_continuation_header_subj_space_before_one_inch",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Created a 25-paragraph naval letter via admin bearer (POST /documents -> 200), GET /documents/{id}/export/docx -> 200 application/vnd.openxmlformats...; zip contains word/header*.xml with a 'Subj:' paragraph carrying w:before spacing; section.header_distance == 0.5in (matches docgen.py constant, 0.5in + 36pt = 1in target). Fixture document deleted afterward."
+    },
+    {
+      "criterion": "Red Pen regression on multi-page naval letter (no R-CONT-02, 0 errors)",
+      "name": "test_tscheck_continuation_page_subject.py::test_redpen_document_no_cont02_finding_on_multipage_letter",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/document with the same 25-paragraph naval letter -> 200; summary.errors == 0 and no finding with rule == 'R-CONT-02' in the findings list."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "medium",
+      "criterion": "Default letterhead pre-fills new letters",
+      "description": "Setting a unit letterhead as default (first saved letterhead auto-becomes default) correctly updates GET /api/me/profile.letterhead, but a fresh draft at /create?type=naval_letter or /editor (new, no id) does NOT show it automatically - newDoc() is invoked without the loaded profile in Builder.tsx and Editor.tsx, so the preview and letterhead fields still show the generic placeholder until the user manually clicks 'Use my saved command profile'.",
+      "evidence": "Browser check default-letterhead-prefills-new-letter: preview-letterhead showed '[COMMAND NAME]/[PUBLIC MAILING ADDRESS]' instead of the 4 saved default lines, while GET /api/me/profile in the same run correctly returned the 4 lines."
+    },
+    {
+      "severity": "low",
+      "criterion": "Unit letterhead profiles - SSN-like value rejected",
+      "description": "The Settings UI blocks an SSN-shaped letterhead line client-side (lib/engine.ts sensitiveScan before the save mutation fires), but POST/PUT /api/me/letterheads has no equivalent server-side screen, so a direct API call (or any future UI path that skips the client check) can save an SSN-shaped line unmodified.",
+      "evidence": "test_tscheck_letterhead_api_auth.py::test_ssn_like_line_rejected_at_api_422 - POST /me/letterheads with lines:['123-45-6789'] returned 200 with the SSN-shaped line saved verbatim, instead of 422."
+    }
+  ],
+  "action_items": [
+    "Clerk sign-in tickets in /tmp/tokens.json are single-use; each browser check needing auth required a fresh python backend/tests/make_test_users.py run before every execution/re-run in this session (same note as iteration_4, repeated here for continuity).",
+    "Consider adding profile.letterhead auto-apply on mount in Builder.tsx/Editor.tsx (or defaulting newDoc() calls to the loaded profile) to satisfy the 'Default letterhead pre-fills new letters' criterion without a manual click.",
+    "Consider reusing routers/ai.py's SENSITIVE screen() in routers/core.py's _clean() so the API rejects SSN/EDIPI-shaped letterhead lines independent of the client."
+  ],
+  "retest_needed": true,
+  "integration_notes": "No third-party integrations in scope for this iteration's criteria (Stripe/Google Drive remain unconfigured per spec_deviations, unrelated to letterhead/continuation-page work); nothing new to verify here."
+}

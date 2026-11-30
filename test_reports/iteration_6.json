@@ -1,0 +1,74 @@
+{
+  "iteration": 6,
+  "mode": "retest",
+  "summary": "Retest of iteration_5's 2 bugs. Both are now fixed: (1) a fresh /create?type=naval_letter and a fresh /editor now auto-show the saved default unit letterhead in preview-letterhead without the manual 'Use my saved command profile' click, verified on both routes; (2) POST and PUT /api/me/letterheads now reject SSN-shaped lines with 422 server-side (previously accepted 200). Full backend suite (40 -> 41 after adding a PUT-path SSN assertion) passes. Regression checks (letterhead CRUD in Settings, apply/save from the editor header, continuation-page header spacing, Red Pen multi-page) re-ran clean. 8 passed, 0 failed.",
+  "passed": 8,
+  "failed": 0,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "Default letterhead pre-fills new letters (previous bug)",
+      "name": "default-letterhead-prefills-new-letter",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Set default via API (POST /me/letterheads, first saved letterhead auto-became default_id; GET /me/profile.letterhead matched the 4 saved lines). Navigated to /create?type=naval_letter (fresh draft) -> preview-letterhead immediately contained all 4 lines incl. 'UNITED STATES MARINE CORPS' / '1ST BATTALION, 6TH MARINES' / 'PSC BOX 20089' / 'CAMP LEJEUNE NC 28542-0089' with no manual click. Cleared localStorage and navigated to /editor?type=naval_letter (no id, no saved draft) -> preview-letterhead showed the same 4 lines automatically. Both routes screenshotted. Fixture letterhead deleted and profile.letterhead reset via API afterward. Note: single-use Clerk sign-in tickets required a fresh backend/tests/make_test_users.py run before each re-run attempt in this session (same recurring environment note as prior iterations)."
+    },
+    {
+      "criterion": "API rejects SSN-like letterhead lines - POST (previous bug)",
+      "name": "test_tscheck_letterhead_api_auth.py::test_ssn_like_line_rejected_at_api_422",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /me/letterheads with Bearer member token, body {\"name\":\"tscheck-letterhead-ssn\",\"lines\":[\"123-45-6789\"]} -> 422 (previously 200). Fixture row cleaned up in the test's finally block regardless of outcome."
+    },
+    {
+      "criterion": "API rejects SSN-like letterhead lines - PUT (previous bug, extended per briefing wording)",
+      "name": "test_tscheck_letterhead_api_auth.py::test_ssn_like_line_rejected_on_put_422",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Created fixture letterhead 'tscheck-letterhead-put-ssn' with clean lines (200), then PUT /me/letterheads/{id} with lines:['123-45-6789'] -> 422. Fixture deleted and profile reset afterward. (New test added this iteration to cover the PUT path explicitly named in the briefing's acceptance criterion; same underlying _clean() validator as the POST path.)"
+    },
+    {
+      "criterion": "Letterhead API auth/validation (401 no auth, 422 empty lines, 404 unknown id) - regression",
+      "name": "test_tscheck_letterhead_api_auth.py (other 2 tests)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /me/letterheads (no Authorization) -> 401. POST /me/letterheads {\"name\":\"tscheck-letterhead-empty\",\"lines\":[]} (member bearer) -> 422. PUT /me/letterheads/tscheck-unknown-id-xyz/default (member bearer) -> 404."
+    },
+    {
+      "criterion": "Unit letterhead profiles in Settings (add/default-badge/make-default/edit/remove/SSN rejection) - regression",
+      "name": "settings-letterheads-crud",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check (fresh sign-in ticket/token swapped in before running): added 'tscheck-1/6 HQ' -> 'Default' badge; added 'tscheck-Alt HQ' -> no badge; typed SSN-shaped line -> client-side toast blocked save, no row created; made second default -> badge moved; edited name -> updated in place; removed both via confirm -> rows gone."
+    },
+    {
+      "criterion": "Apply or save a letterhead from the document header - regression",
+      "name": "editor-header-letterhead-apply-and-save",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check (fresh ticket/token): on /create?type=naval_letter step '2 Sender', selected fixture letterhead from dropdown -> preview-letterhead updated to '3D BATTALION, 6TH MARINES'; edited a line and saved as a new unit letterhead -> GET /me/letterheads count increased by 1 with the custom line present. Fixtures deleted afterward."
+    },
+    {
+      "criterion": "Continuation page subject at 1 inch (DOCX header spacing) - regression",
+      "name": "test_tscheck_continuation_page_subject.py::test_docx_continuation_header_subj_space_before_one_inch",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "25-paragraph naval letter via admin bearer -> 200; GET /documents/{id}/export/docx -> 200 application/vnd.openxmlformats...; header_distance == 0.5in as expected. Fixture document deleted afterward."
+    },
+    {
+      "criterion": "Red Pen regression on multi-page naval letter (no R-CONT-02, 0 errors) - regression",
+      "name": "test_tscheck_continuation_page_subject.py::test_redpen_document_no_cont02_finding_on_multipage_letter",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/document on the same 25-paragraph letter -> 200; summary.errors == 0; no R-CONT-02 finding."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "Clerk single-use sign-in tickets: every browser check requiring auth needed backend/tests/make_test_users.py re-run and the fresh ticket/token spliced into the persisted .mjs before each re-run this session (recurring environment friction, not an app bug - noted in iterations 4/5/6)."
+  ],
+  "retest_needed": false,
+  "integration_notes": "No third-party integrations in scope for this iteration's criteria. Stripe/Google Drive remain unconfigured per spec_deviations, unrelated to letterhead/continuation-page work covered here; not exercised."
+}

@@ -14,8 +14,8 @@ import { SECTIONS } from "@/components/DocFields";
 import { Chat, RedPen, RewriteTool } from "@/components/Panels";
 import { MemberGate } from "@/components/AppShell";
 import { apiBlob, apiGet, apiPost, apiPut, downloadBlob, errorMessage } from "@/lib/api";
-import { GUIDED_PATH, inspect, newDoc, statusFromInspection, STATUS_LABEL, TYPE_META } from "@/lib/engine";
-import { loadDraft, saveDraft, useAccess, usePrefs } from "@/lib/store";
+import { GUIDED_PATH, inspect, newDoc, statusFromInspection, STATUS_LABEL, TYPE_META, withDefaultLetterhead } from "@/lib/engine";
+import { loadDraft, saveDraft, useAccess, usePrefs, useProfile } from "@/lib/store";
 import type { Doc, DocType, DocumentIn, DocumentVersion } from "@/lib/types";
 
 const strip = (d: Doc | DocumentIn): DocumentIn => {
@@ -68,6 +68,8 @@ export default function Editor() {
   const desktop = useMedia("(min-width: 1024px)");
 
   useEffect(() => { if (remote.data) { setDoc(strip(remote.data)); setDirty(false); } }, [remote.data]);
+  const profile = useProfile(access.signedIn);
+  useEffect(() => { if (profile.data && !id) setDoc((d) => withDefaultLetterhead(d, profile.data) ?? d); }, [profile.data, id]);
   useEffect(() => { if (!id) saveDraft(doc); }, [doc, id]);
 
   const update = (d: DocumentIn) => { setDoc(d); setDirty(true); };

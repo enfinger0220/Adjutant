@@ -529,6 +529,13 @@ def inspect_doc(doc, layout: bool = True) -> dict:
         R.check(multipage and not has_page, rule="R-PAGENO-01", severity="warning", title="Letter looks longer than one page but has no page numbers",
                 detail="Number the second and later pages, centered 1/2 inch from the bottom, starting with 2.", cite=cite("para 7-2.17", "7-15"))
         header_text = "".join(e.text or "" for e in sec.header._element.iter(qn("w:t")))
+        hps = sec.header.paragraphs
+        si = next((k for k, q in enumerate(hps) if q.text.strip().startswith("Subj:")), None)
+        if si is not None:
+            top = (sec.header_distance / EMU_IN if sec.header_distance else 0.5) + sum(_spacing_pt(q, "space_before") for q in hps[: si + 1]) / 72 + si * 12 / 72
+            R.check(abs(top - 1.0) > 0.1, rule="R-CONT-02", severity="warning", title=f"Subject on later pages starts {top:.2f} in from the top edge, not 1 in",
+                    detail="Start the repeated subject at the left margin on the sixth line from the top of the page (1 inch); continue the text on the second line below it.",
+                    cite=cite("para 7-2.16", "7-15"), fixable=True, fix="cont_header")
         R.check(multipage and "Subj:" not in header_text and has_from, rule="R-CONT-01", severity="warning",
                 title="Subject is not repeated at the top of later pages", detail="Repeat the subject line at the top of each page of the basic letter after the first.",
                 cite=cite("para 7-2.16", "7-15"))
@@ -600,12 +607,20 @@ def apply_fixes(doc, report: dict) -> list[str]:
             sec.different_first_page_header_footer = True
         if "footer_distance" in fixes:
             sec.footer_distance = Inches(0.5)
+        if "cont_header" in fixes:
+            hps = sec.header.paragraphs
+            si = next((k for k, q in enumerate(hps) if q.text.strip().startswith("Subj:")), None)
+            if si is not None:
+                hp = hps[si]
+                before = sum((q.paragraph_format.space_before.pt if q.paragraph_format.space_before else 0) + 12 for q in hps[:si])
+                hd = sec.header_distance.inches if sec.header_distance else 0.5
+                hp.paragraph_format.space_before = Pt(max(0.0, (1.0 - hd) * 72 - before))
         if "pageno_center" in fixes:
             for p in sec.footer.paragraphs:
                 if p._p.iter(qn("w:instrText")):
                     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     for name, label in (("page_size", "page size set to 8.5 x 11 in"), ("first_page", "page number removed from page 1"),
-                        ("footer_distance", "page number placed 1/2 in from the bottom"), ("pageno_center", "page number centered")):
+                        ("footer_distance", "page number placed 1/2 in from the bottom"), ("pageno_center", "page number centered"), ("cont_header", "repeated subject on later pages moved to 1 in from the top")):
         if name in fixes:
             done.append(label)
     if any(f.startswith("margin_") for f in fixes):

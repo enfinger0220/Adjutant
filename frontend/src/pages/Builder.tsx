@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import DocPreview from "@/components/DocPreview";
 import { AddressSection, BodySection, HeaderSection, Hint, RefEnclSection, SignatureSection, SubjectSection } from "@/components/DocFields";
 import { Readiness } from "@/components/Panels";
 import { apiPost, errorMessage } from "@/lib/api";
-import { GUIDED_PATH, inspect, newDoc, sensitiveScan, statusFromInspection, TYPE_META, uid } from "@/lib/engine";
+import { GUIDED_PATH, inspect, newDoc, sensitiveScan, statusFromInspection, TYPE_META, uid, withDefaultLetterhead } from "@/lib/engine";
 import { saveDraft, useAccess, usePrefs, useProfile } from "@/lib/store";
 import type { Doc, DocType, DocumentIn, DraftOut } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -43,6 +43,8 @@ export default function Builder() {
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState("");
   const patch = (p: Partial<DocumentIn>) => setDoc((d) => ({ ...d, ...p }));
+  // the default unit letterhead pre-fills every new letter
+  useEffect(() => { if (profile.data) setDoc((d) => withDefaultLetterhead(d, profile.data) ?? d); }, [profile.data]);
   const beginner = prefs.mode === "beginner";
 
   const applyProfile = () => {

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { apiGet } from "@/lib/api";
 import { numberParagraphs, refLetter, TYPE_META, uid } from "@/lib/engine";
 import type { DocumentIn, SsicOut } from "@/lib/types";
+import { LetterheadPicker } from "@/components/Letterheads";
 
 export type Patch = (p: Partial<DocumentIn>) => void;
 interface SectionProps { doc: DocumentIn; patch: Patch; beginner?: boolean }
@@ -102,6 +103,7 @@ export function HeaderSection({ doc, patch, beginner }: SectionProps) {
           <SelectContent><SelectItem value="USMC">U.S. Marine Corps</SelectItem><SelectItem value="USN">U.S. Navy</SelectItem></SelectContent>
         </Select>
       </div>
+      {meta.letterhead && <LetterheadPicker doc={doc} patch={patch} />}
       {meta.letterhead && <ListEditor label="Letterhead lines (public information only)" testid="letterhead" items={doc.letterhead} placeholder="line" onChange={(items) => patch({ letterhead: items })} />}
       <div className="flex items-end gap-2">
         <div className="flex-1"><Field label="SSIC" id="ssic" value={doc.ssic} onChange={(v) => patch({ ssic: v })} placeholder="e.g. 1650" /></div>

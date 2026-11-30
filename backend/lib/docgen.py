@@ -98,6 +98,7 @@ def _anchor_seal(par):
 # Letterhead typography (SECNAV M-5216.5 App C para 1d): first line centered 5/8 in from the top edge in 10-12 pt,
 # activity name 6-9 pt, address 6 pt capitals; Helvetica/Univers-style face; bottom of printing about 1-1/16 in.
 LH_TOP_IN = 0.625
+CONT_SUBJ_IN = 1.0  # later pages: subject line starts 1 inch from the top edge (para 7-2.16)
 LH_SIZES = (10, 8, 6)      # first line, activity name, address lines
 LH_LEADING = (12, 8, 7.5)  # exact line height in points
 
@@ -275,6 +276,8 @@ def build_docx(d: dict) -> bytes:
     # continuation-page header (subject) + page number, pages 2+
     subj = (d.get("subject") or "[INSERT SUBJECT]").upper()
     hp = sec.header.paragraphs[0]
+    # "Subj:" on the sixth line from the top (1 inch) of each later page; text resumes on the second line below (para 7-2.16)
+    hp.paragraph_format.space_before = Pt(CONT_SUBJ_IN * 72 - 36)
     hp.paragraph_format.left_indent = Inches(LABEL_TAB_IN)
     hp.paragraph_format.first_line_indent = Inches(-LABEL_TAB_IN)
     hp.paragraph_format.tab_stops.add_tab_stop(Inches(LABEL_TAB_IN))
@@ -367,7 +370,7 @@ def build_pdf(d: dict) -> bytes:
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import inch
-    from reportlab.platypus import KeepTogether, Paragraph as P, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import BaseDocTemplate, Frame, KeepTogether, PageTemplate, Paragraph as P, Spacer, Table, TableStyle
 
     base = ParagraphStyle("base", fontName="Times-Roman", fontSize=12, leading=13.8)
     sigst = ParagraphStyle("sig", parent=base, leftIndent=SIG_INDENT_IN * inch)
@@ -424,14 +427,15 @@ def build_pdf(d: dict) -> bytes:
     def later(canvas, doc):
         canvas.saveState()
         canvas.setFont("Times-Roman", 12)
-        canvas.drawString(inch, 11 * inch - 0.75 * inch, "Subj:")
-        canvas.drawString(inch + LABEL_TAB_IN * inch, 11 * inch - 0.75 * inch, subj[:80])
+        y = (11 - CONT_SUBJ_IN) * inch - 10  # baseline of a 12 pt line whose top is 1 inch from the top edge
+        canvas.drawString(inch, y, "Subj:")
+        canvas.drawString(inch + LABEL_TAB_IN * inch, y, subj[:80])
         canvas.drawCentredString(4.25 * inch, 0.5 * inch, str(doc.page))
         canvas.restoreState()
 
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=inch, rightMargin=inch, topMargin=inch, bottomMargin=inch,
-                            title=d.get("title", "Correspondence"), author="")
+    doc = BaseDocTemplate(buf, pagesize=letter, leftMargin=inch, rightMargin=inch, topMargin=inch, bottomMargin=inch,
+                          title=d.get("title", "Correspondence"), author="")
     has_letterhead = any(kind == "letterhead" for kind, _ in header_blocks(d))
 
     def first_page(canvas, doc):
@@ -444,7 +448,12 @@ def build_pdf(d: dict) -> bytes:
         if has_letterhead and SEAL_PATH.exists():
             canvas.drawImage(str(SEAL_PATH), SEAL_OFFSET_IN * inch, (11 - SEAL_OFFSET_IN - SEAL_IN) * inch, SEAL_IN * inch, SEAL_IN * inch, mask="auto")
 
-    doc.build(story, onFirstPage=first_page, onLaterPages=later)
+    first_frame = Frame(inch, inch, 6.5 * inch, 9 * inch, id="first", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
+    # later pages: subject at 1 in, one blank line, then text (two 13.8 pt lines below the 1 in line)
+    later_frame = Frame(inch, inch, 6.5 * inch, 9 * inch - 2 * 13.8, id="later", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
+    doc.addPageTemplates([PageTemplate(id="First", frames=[first_frame], onPage=first_page, autoNextPageTemplate="Later"),
+                          PageTemplate(id="Later", frames=[later_frame], onPage=later)])
+    doc.build(story)
     return buf.getvalue()
 
 
