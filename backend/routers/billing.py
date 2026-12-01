@@ -2,6 +2,7 @@
 Uses the official Stripe SDK with the owner's key (STRIPE_API_KEY). The amount is defined here only, never by the client."""
 
 import logging
+from html import escape
 import os
 from datetime import datetime, timezone
 from typing import Optional
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 
 from lib.account import current_member, is_paid
 from lib.db import db
+from lib.email import send_email
 
 router = APIRouter()
 LIFETIME_CENTS = 1000
@@ -64,6 +66,36 @@ async def _grant_lifetime(session_id: str, user_id: str) -> None:
                                                    {"$set": {"status": "completed", "payment_status": "paid", "paid_at": datetime.now(timezone.utc)}})
     if res.modified_count:
         await db.users.update_one({"user_id": user_id}, {"$set": {"sub_status": "lifetime", "lifetime_paid_at": datetime.now(timezone.utc)}})
+        await _send_receipt(session_id, user_id)  # only on the first flip to paid, so one receipt per purchase
+
+
+def _receipt_html(paid_on: str, ref: str) -> str:
+    return ('<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif;color:#111">'
+            '<p style="font-size:18px;font-weight:bold;margin:0 0 8px">Thank you. Your lifetime access is active.</p>'
+            '<p style="margin:0 0 16px;color:#444">This is your receipt for The Adjutant.</p>'
+            '<table role="presentation" style="font-size:14px;border-collapse:collapse">'
+            f'<tr><td style="padding:4px 16px 4px 0;color:#666">Item</td><td>The Adjutant - lifetime access (one-time)</td></tr>'
+            f'<tr><td style="padding:4px 16px 4px 0;color:#666">Amount paid</td><td><strong>${LIFETIME_CENTS / 100:.2f} USD</strong></td></tr>'
+            f'<tr><td style="padding:4px 16px 4px 0;color:#666">Date</td><td>{escape(paid_on)}</td></tr>'
+            f'<tr><td style="padding:4px 16px 4px 0;color:#666">Reference</td><td style="font-family:monospace">{escape(ref)}</td></tr></table>'
+            '<p style="margin:16px 0 0">This was a single payment. There is no subscription and nothing will renew.</p>'
+            '<p style="margin:8px 0 0">You now have access to every feature: the Red Pen with marked-up and corrected Word files, '
+            'awards and staff papers, bulk letters, the award tracker, unit letterheads and saved signers.</p>'
+            '<p style="font-size:12px;color:#888;margin:16px 0 0">Card payments are processed by Stripe. We never ask for passwords '
+            'or card details by email.</p></td></tr></table>')
+
+
+async def _send_receipt(session_id: str, user_id: str) -> None:
+    """Best effort: a failed email never blocks access. The recipient is the buyer's own sign-in email from our records."""
+    try:
+        user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "email": 1})
+        if not (user or {}).get("email"):
+            return
+        paid_on = datetime.now(timezone.utc).strftime("%-d %B %Y")
+        await send_email(to=user["email"], subject="Your receipt: The Adjutant lifetime access ($10.00)", html=_receipt_html(paid_on, session_id[-12:].upper()))
+        await db.payment_transactions.update_one({"session_id": session_id}, {"$set": {"receipt_sent_at": datetime.now(timezone.utc)}})
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger(__name__).warning("Receipt email failed: %s", type(e).__name__)
 
 
 @router.post("/billing/checkout", response_model=CheckoutOut)
