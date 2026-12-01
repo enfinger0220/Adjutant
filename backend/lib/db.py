@@ -33,6 +33,8 @@ INDEXES: dict[str, list[IndexModel]] = {
                         IndexModel([("user_id", ASCENDING), ("archived", ASCENDING)], name="user_archived")],
     "tracker_settings": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
     "cron_runs": [IndexModel([("run_id", ASCENDING)], name="run_id", unique=True)],
+    "units": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("admin_user_id", ASCENDING)], name="admin"),
+              IndexModel([("member_emails", ASCENDING)], name="member_emails")],
     "corrections": [IndexModel([("created_at", DESCENDING)], name="created_at")],
 }
 

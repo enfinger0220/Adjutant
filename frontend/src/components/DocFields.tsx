@@ -12,6 +12,7 @@ import { apiGet } from "@/lib/api";
 import { numberParagraphs, refLetter, TYPE_META, uid } from "@/lib/engine";
 import type { DocumentIn, SsicOut } from "@/lib/types";
 import { LetterheadPicker } from "@/components/Letterheads";
+import { SignerPicker } from "@/components/Units";
 
 export type Patch = (p: Partial<DocumentIn>) => void;
 interface SectionProps { doc: DocumentIn; patch: Patch; beginner?: boolean }
@@ -203,6 +204,7 @@ export function SignatureSection({ doc, patch, beginner }: SectionProps) {
   const set = (p: Partial<DocumentIn["signature"]>) => patch({ signature: { ...s, ...p } });
   return (
     <div className="space-y-3">
+      <SignerPicker doc={doc} patch={patch} />
       <Field label="Signer name" id="sig-name" value={s.name} onChange={(v) => set({ name: v })} placeholder="e.g. J. A. SMITH" hint={beginner ? "Typed signature block only - The Adjutant never creates or imitates a signature." : undefined} />
       <Field label="Title / capacity (optional)" id="sig-title" value={s.title} onChange={(v) => set({ title: v })} placeholder="e.g. Commanding Officer" />
       <label className="flex items-center gap-2 text-sm"><Checkbox data-testid="sig-acting" checked={s.acting} onCheckedChange={(c) => set({ acting: !!c })} /> Signing in an acting capacity</label>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DriveSettings } from "@/components/StaffPaper";
 import { LetterheadSettings } from "@/components/Letterheads";
+import { SignerSettings, UnitSettings } from "@/components/Units";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SignIn, SignUp, useAuth } from "@clerk/react";
@@ -86,6 +87,8 @@ export function Settings() {
         </section>
       )}
       {access.signedIn && <LetterheadSettings />}
+      {access.signedIn && <UnitSettings />}
+      {access.signedIn && <SignerSettings />}
       {access.paid && <DriveSettings />}
       {access.signedIn && (
         <section className="space-y-3 rounded-xl border bg-card p-6">

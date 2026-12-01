@@ -1,0 +1,86 @@
+{
+  "iteration": 8,
+  "summary": "Retest confirms the HIGH severity Rules-of-Hooks crash in LetterheadPicker (previously blocking the editor/Sender step for any signed-in user) is fixed. All 50 backend unit/letterhead/signer tests pass, and all previously-failing + related browser checks now pass after re-authenticating with fresh single-use Clerk tickets. One browser check (unit-default-letterhead-autofill) depended on a stale fixture unit that had been archived/soft-deleted since iteration 7; rewrote it to create its own unit/letterhead fixture via API so it is self-contained going forward.",
+  "passed": 9,
+  "failed": 0,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "LetterheadPicker hooks crash fixed - bare repro",
+      "name": "editor-letterhead-picker-hooks-crash-repro",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Fresh /editor load as signed-in member: no 'Rendered more hooks than during the previous render' pageerror; only a benign 400 console resource error unrelated to the hooks crash. Code confirmed fixed: frontend/src/components/Letterheads.tsx:49 now calls `const units = useUnits();` BEFORE the `if (!access.signedIn) return null;` early return."
+    },
+    {
+      "criterion": "LetterheadPicker hooks crash fixed - default personal letterhead prefill regression",
+      "name": "default-letterhead-prefills-new-letter",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "POST /api/me/letterheads created tscheck-default-prefill (200, default_id set); GET /api/me/profile returned the 4 letterhead lines; /create?type=naval_letter and /editor?type=naval_letter both render preview-letterhead with all 4 lines, no crash. Cleaned up via DELETE /api/me/letterheads/{id} and PUT /api/me/profile {letterhead:[]}."
+    },
+    {
+      "criterion": "LetterheadPicker hooks crash fixed - editor header apply/save-as-new regression",
+      "name": "editor-header-letterhead-apply-and-save",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On /create?type=naval_letter, '2 Sender' step shows letterhead-picker-select (previously timed out due to the crash); selecting 'tscheck-editor-apply-source' updates preview-letterhead; editing a line and saving via letterhead-save-current/letterhead-save-name/letterhead-save-confirm created a new letterhead (POST /api/me/letterheads 200, items.length +1). Cleaned up both letterheads via DELETE."
+    },
+    {
+      "criterion": "Personal signer profiles (regression)",
+      "name": "signer-profile-settings-and-apply",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Ran against the public preview URL. Added tscheck-CO-<ts> and tscheck-XOBD-<ts> signers in Settings; in the Signature step, CO button set field-sig-name/title with sig-by-direction unchecked, XO BD button set name with sig-by-direction checked."
+    },
+    {
+      "criterion": "Units: create and manage members by email (regression)",
+      "name": "unit-create-admin-and-add-member",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Ran against the public preview URL. Created 'tscheck Unit UI <ts>', 'Unit admin' badge visible, added tscheck-unit-b+clerk_test@example.com as member."
+    },
+    {
+      "criterion": "Units: member view, publish, and leave (regression)",
+      "name": "unit-member-publish-and-leave",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Ran against the public preview URL. Member B sees the unit with no admin badge/add-member control, publishes a letterhead that becomes the unit default, then leaves and the card disappears."
+    },
+    {
+      "criterion": "Units: members auto-receive unit default letterhead (regression)",
+      "name": "unit-default-letterhead-autofill",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Ran against the public preview URL. REWRITTEN to be self-contained: the iteration-7 fixture unit 'tscheck Unit Auto' had been archived (soft-deleted, confirmed via a direct Mongo read showing archived:true) since the last session, so the old script's assumption of a pre-existing default stopped holding. New version creates its own unit via POST /api/units, adds member B, B publishes 'tscheck-auto-lh' via POST /api/units/{id}/letterheads, then signs in as B and confirms preview-letterhead shows 'TSCHECK AUTO UNIT' and the Sender-step picker lists the published unit letterhead. Cleans up by archiving its own unit afterward."
+    },
+    {
+      "criterion": "Units and signers backend coverage still pass",
+      "name": "full backend suite (50 tests incl. test_tscheck_units_letterheads.py, test_tscheck_personal_signers.py)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "cd /app/backend && python -m pytest -q -p no:cacheprovider -> '50 passed in 3.77s', no failures or errors."
+    },
+    {
+      "criterion": "API reachability smoke check",
+      "name": "GET /api/ probe",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "curl -s -o /dev/null -w '%{http_code}' http://localhost:8001/api/ -> 200"
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "Clerk single-use sign-in tickets: every browser check requiring auth still needs a freshly generated ticket spliced in before each re-run (ran backend/tests/make_test_users.py and make_unit_test_users.py multiple times this session to mint fresh tickets per check) - environment friction, not an app bug, noted again for the next session.",
+    "Stale fixture units/letterheads created by earlier test iterations can get archived (soft-deleted) by the app's own 10-unit-per-admin cap/cleanup paths between sessions; browser checks that assume specific persisted non-archived fixtures (like the old unit-default-letterhead-autofill) should be made self-contained - done for this one; worth auditing other long-lived fixture-dependent checks if they start failing similarly."
+  ],
+  "retest_needed": false,
+  "new_artifacts": {
+    "backend_tests": [],
+    "browser_checks": [
+      "unit-default-letterhead-autofill (rewritten to be self-contained; no longer depends on the now-archived 'tscheck Unit Auto' fixture)"
+    ]
+  }
+}

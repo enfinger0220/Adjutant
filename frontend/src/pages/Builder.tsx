@@ -12,6 +12,7 @@ import { Readiness } from "@/components/Panels";
 import { apiPost, errorMessage } from "@/lib/api";
 import { GUIDED_PATH, inspect, newDoc, sensitiveScan, statusFromInspection, TYPE_META, uid, withDefaultLetterhead } from "@/lib/engine";
 import { saveDraft, useAccess, usePrefs, useProfile } from "@/lib/store";
+import { unitDefault, useUnits } from "@/components/Units";
 import type { Doc, DocType, DocumentIn, DraftOut } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,8 @@ export default function Builder() {
   const [notes, setNotes] = useState("");
   const patch = (p: Partial<DocumentIn>) => setDoc((d) => ({ ...d, ...p }));
   // the default unit letterhead pre-fills every new letter
-  useEffect(() => { if (profile.data) setDoc((d) => withDefaultLetterhead(d, profile.data) ?? d); }, [profile.data]);
+  const units = useUnits();
+  useEffect(() => { if (profile.data || units.data) setDoc((d) => withDefaultLetterhead(d, profile.data, unitDefault(units.data)) ?? d); }, [profile.data, units.data]);
   const beginner = prefs.mode === "beginner";
 
   const applyProfile = () => {

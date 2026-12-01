@@ -65,6 +65,10 @@ export interface Profile { greeting: string; service: "USMC" | "USN"; letterhead
 export interface LetterheadIn { name: string; service: "USMC" | "USN"; lines: string[]; sender: string; originator_code: string }
 export interface Letterhead extends LetterheadIn { id: string }
 export interface LetterheadList { items: Letterhead[]; default_id: string }
+export interface UnitLetterhead extends LetterheadIn { id: string; published_by: string }
+export interface Unit { id: string; name: string; is_admin: boolean; admin_email: string; member_emails: string[]; letterheads: UnitLetterhead[]; default_letterhead_id: string }
+export interface SignerIn { label: string; name: string; title: string; by_direction: boolean; acting: boolean }
+export interface Signer extends SignerIn { id: string }
 export interface Recommendation {
   recommended_type: string; label: string; reason: string; alternatives: string[]; authority: string;
   official_form_note: string; complexity: string; needed_info: string[]; clarification: string | null; suggested_subject: string;

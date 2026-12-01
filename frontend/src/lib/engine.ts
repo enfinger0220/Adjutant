@@ -326,9 +326,13 @@ export function composeDecision(dp: DecisionPaper): Paragraph[] {
 }
 
 /** Fill a still-placeholder letterhead (and empty From/code) from the member's saved default unit letterhead. */
-export function withDefaultLetterhead(d: DocumentIn, profile?: Profile | null): DocumentIn | null {
-  if (!profile?.letterhead?.length || !d.letterhead.some((l) => l.startsWith("["))) return null;
-  return { ...d, letterhead: profile.letterhead, service: profile.service, sender: d.sender || profile.sender, originator_code: d.originator_code || profile.originator_code };
+export function withDefaultLetterhead(d: DocumentIn, profile?: Profile | null, unit?: { lines: string[]; service: "USMC" | "USN"; sender: string; originator_code: string }): DocumentIn | null {
+  if (!d.letterhead.some((l) => l.startsWith("["))) return null;
+  if (profile?.letterhead?.length)
+    return { ...d, letterhead: profile.letterhead, service: profile.service, sender: d.sender || profile.sender, originator_code: d.originator_code || profile.originator_code };
+  if (unit?.lines.length) // a unit's default letterhead fills in for members without a personal default
+    return { ...d, letterhead: unit.lines, service: unit.service, sender: d.sender || unit.sender, originator_code: d.originator_code || unit.originator_code };
+  return null;
 }
 
 // ---------------- Award citation composition (deterministic starter wording) ----------------

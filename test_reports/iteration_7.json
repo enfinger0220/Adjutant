@@ -1,0 +1,125 @@
+{
+  "iteration": 7,
+  "summary": "Backend coverage for shared unit letterheads + personal signer profiles all pass (50/50 backend tests). Browser checks found and confirmed a HIGH severity React Rules-of-Hooks crash in LetterheadPicker (conditional useUnits() call) that breaks the regression checks for personal letterhead apply/save in the editor.",
+  "passed": 7,
+  "failed": 2,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "Create a unit and manage members by email",
+      "name": "test_tscheck_units_letterheads.py::test_create_unit_shows_admin_and_member_sees_it",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/units {name:'tscheck Unit'} -> 200, is_admin true for A; POST /api/units/{id}/members {email:B} -> 200; GET /api/units as B -> 200, unit visible with is_admin:false"
+    },
+    {
+      "criterion": "Create a unit and manage members by email",
+      "name": "unit-create-admin-and-add-member",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Settings > Shared unit letterheads: created 'tscheck Unit UI <ts>', 'Unit admin' badge visible, added tscheck-unit-b+clerk_test@example.com as member; screenshots unit-created-admin-badge, member-added"
+    },
+    {
+      "criterion": "Create a unit and manage members by email (member view + leave)",
+      "name": "unit-member-publish-and-leave",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed in as B: unit visible with no 'Unit admin' badge and no add-member input; published a letterhead which became 'Unit default'; left the unit, card disappears from list"
+    },
+    {
+      "criterion": "Any member can publish; unit admin controls default and members",
+      "name": "test_tscheck_units_letterheads.py::test_member_can_publish_becomes_default_but_not_add_member_or_set_default",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "B: POST /units/{id}/members -> 403; POST /units/{id}/letterheads -> 200 and becomes default_letterhead_id; PUT .../default as B -> 403; A publishes 2nd + PUT .../default -> 200; DELETE (unpublish) lh2 by B (non-admin, non-publisher) -> 403"
+    },
+    {
+      "criterion": "Units are private to admin and members",
+      "name": "test_tscheck_units_letterheads.py::test_non_member_c_gets_404_and_cannot_list + test_unauthenticated_list_units_401",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "C (non-member): POST /units/{id}/letterheads -> 404; GET /units as C excludes the unit; GET /units unauthenticated -> 401"
+    },
+    {
+      "criterion": "Members get unit letterheads automatically",
+      "name": "unit-default-letterhead-autofill",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Member B with empty profile.letterhead: /create?type=naval_letter preview-letterhead shows unit default lines ('TSCHECK AUTO UNIT', 'CAMP LEJEUNE NC 28542'); Sender step 'Saved unit letterheads' picker lists option 'tscheck Unit Auto: tscheck-auto-lh'"
+    },
+    {
+      "criterion": "Personal signer profiles",
+      "name": "test_tscheck_personal_signers.py (4 tests)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /me/signers unauthenticated -> 401; POST /me/signers label CO/XO BD -> 200; GET /me/signers as B excludes A's labels (private per user); DELETE /me/signers/{id} -> 200 removes it; POST name '123-45-6789' -> 422"
+    },
+    {
+      "criterion": "Personal signer profiles",
+      "name": "signer-profile-settings-and-apply",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Settings > Saved signers: added 'tscheck-CO-<ts>' (J. A. SMITH / Commanding Officer) and 'tscheck-XOBD-<ts>' (by_direction); in letter Signature step, CO picker button set field-sig-name/title and left sig-by-direction unchecked, XO BD button set name and checked sig-by-direction"
+    },
+    {
+      "criterion": "Regression: personal letterhead CRUD",
+      "name": "settings-letterheads-crud",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Add/default/edit/remove/SSN-rejection flow in Settings > Saved letterheads all pass unchanged"
+    },
+    {
+      "criterion": "Regression: Red Pen",
+      "name": "5 redpen-* browser checks re-run",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "redpen-redpen_upload_validation, corrected_file, markup_auth, markup_comments, generator_compliance backend tests all pass (50/50 full suite); recreated /tmp/bad.docx fixture (Calibri font, 1.25in margins, uncited ref/encl, lone subparagraph, informal close + rank) which is a transient /tmp fixture not persisted between sessions"
+    },
+    {
+      "criterion": "Regression: personal letterhead apply/save in editor",
+      "name": "default-letterhead-prefills-new-letter",
+      "lane": "browser",
+      "status": "failed",
+      "evidence": "Fresh /editor?type=naval_letter (signed-in member, personal default letterhead set via API) crashes: pageerror 'Rendered more hooks than during the previous render.' preview-letterhead never renders, dev error overlay shown. Backend was healthy: POST /api/me/letterheads -> 200 default_id set, GET /api/me/profile -> 200 with correct letterhead lines, confirmed before the crash."
+    },
+    {
+      "criterion": "Regression: editor header letterhead apply/save-as-new",
+      "name": "editor-header-letterhead-apply-and-save",
+      "lane": "browser",
+      "status": "failed",
+      "evidence": "On /create?type=naval_letter after opening the '2 Sender' step, same pageerror 'Rendered more hooks than during the previous render' fires and letterhead-picker-select never becomes visible (20s timeout). Same root cause as above, isolated with a dedicated repro check 'editor-letterhead-picker-hooks-crash-repro' which reproduces the same stack on a bare fresh /editor load with a signed-in user and no other state."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "high",
+      "title": "LetterheadPicker crashes the editor with a React Rules-of-Hooks violation introduced by the units feature",
+      "location": "frontend/src/components/Letterheads.tsx:43-51 - LetterheadPicker()",
+      "detail": "The component calls `if (!access.signedIn) return null;` on line 49 and THEN calls `const units = useUnits();` on line 50 - a hook called conditionally/after an early return. When access.signedIn transitions during render (common right after a fresh sign-in / page load), React throws 'Rendered more hooks than during the previous render.' This crashes the whole page with a dev error overlay, blocking the personal-letterhead apply/save flow in the editor and the Sender step's letterhead picker - a regression of previously-passing checks (default-letterhead-prefills-new-letter, editor-header-letterhead-apply-and-save).",
+      "evidence": "Reproduced 3 times (editor-letterhead-picker-hooks-crash-repro, default-letterhead-prefills-new-letter, editor-header-letterhead-apply-and-save) with identical console pageerror 'Rendered more hooks than during the previous render' and the hook-order diff naming 'LetterheadPicker'; screenshots show the Vite dev error overlay instead of the editor. Backend APIs used by the same flows (GET/POST /api/me/letterheads, GET/PUT /api/me/profile) all returned 200 with correct data in the same runs, confirming this is frontend-only.",
+      "fix_suggestion": "Move `const units = useUnits();` above the `if (!access.signedIn) return null;` early return (or call it unconditionally and guard only its usage), so hook call order is stable across renders."
+    }
+  ],
+  "action_items": [
+    "Fix the Rules-of-Hooks violation in LetterheadPicker (Letterheads.tsx line 49-50) - see bugs[0]. This currently breaks loading the Editor/Builder Sender step for any signed-in user, not just unit members, making it the top-priority fix.",
+    "/tmp/bad.docx and /tmp/tokens.json / /tmp/unit_tokens.json are transient test fixtures regenerated this session (backend/tests/make_test_users.py and new backend/tests/make_unit_test_users.py); they do not persist between sessions - recreate before re-running the full backend suite if the suite reports missing-fixture skips/errors.",
+    "Clerk single-use sign-in tickets: every browser check requiring auth needs a freshly generated ticket spliced in before it can be re-run (noted in iterations 4/5/6 too) - this is environment friction, not an app bug."
+  ],
+  "retest_needed": true,
+  "new_artifacts": {
+    "backend_tests": [
+      "backend/tests/test_tscheck_units_letterheads.py",
+      "backend/tests/test_tscheck_personal_signers.py",
+      "backend/tests/make_unit_test_users.py (helper, creates 3 tscheck Clerk test users a/b/c)"
+    ],
+    "browser_checks": [
+      "unit-create-admin-and-add-member",
+      "unit-member-publish-and-leave",
+      "unit-default-letterhead-autofill",
+      "signer-profile-settings-and-apply",
+      "editor-letterhead-picker-hooks-crash-repro (bug repro, kept for re-verification after fix)"
+    ]
+  }
+}

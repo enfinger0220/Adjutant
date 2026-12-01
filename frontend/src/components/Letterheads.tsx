@@ -12,6 +12,7 @@ import { apiDelete, apiGet, apiPost, apiPut, errorMessage } from "@/lib/api";
 import { sensitiveScan } from "@/lib/engine";
 import { useAccess } from "@/lib/store";
 import type { DocumentIn, LetterheadIn, LetterheadList } from "@/lib/types";
+import { useUnits } from "@/components/Units";
 
 const KEY = ["letterheads"];
 
@@ -45,8 +46,10 @@ export function LetterheadPicker({ doc, patch }: { doc: DocumentIn; patch: (p: P
   const { add } = useSaveLetterhead();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
+  const units = useUnits(); // hooks before any early return
   if (!access.signedIn) return null;
-  const items = q.data?.items ?? [];
+  const shared = (units.data ?? []).flatMap((u) => u.letterheads.map((x) => ({ ...x, id: `unit:${u.id}:${x.id}`, name: `${u.name}: ${x.name}` })));
+  const items = [...(q.data?.items ?? []), ...shared];
   const lines = doc.letterhead.filter((l) => l.trim());
   return (
     <div className="space-y-2" data-testid="letterhead-picker">
