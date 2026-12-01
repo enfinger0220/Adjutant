@@ -1,6 +1,7 @@
-"""Membership billing: $9.99 one-time sign-up fee today + $4.99/month with the first month free.
-Uses the official Stripe SDK with the owner's key (STRIPE_API_KEY). Amounts are defined here only."""
+"""Membership billing: one $10 payment for lifetime access to everything. No subscription, no renewals.
+Uses the official Stripe SDK with the owner's key (STRIPE_API_KEY). The amount is defined here only, never by the client."""
 
+import logging
 import os
 from datetime import datetime, timezone
 from typing import Optional
@@ -13,15 +14,16 @@ from lib.account import current_member, is_paid
 from lib.db import db
 
 router = APIRouter()
-SIGNUP_FEE_CENTS = 999
-MONTHLY_CENTS = 499
-TRIAL_DAYS = 30
+LIFETIME_CENTS = 1000
+TAX_CODE = "txcd_10103001"  # Software as a service (required when Stripe Managed Payments is on)
 
 
 def _stripe():
     key = os.environ.get("STRIPE_API_KEY", "")
     if not key:
         raise HTTPException(status_code=503, detail="Payments are not configured yet")
+    if not key.startswith(("sk_", "rk_")):  # a publishable key (pk_) cannot create charges server-side
+        raise HTTPException(status_code=503, detail="Payments are temporarily unavailable. The site owner needs to update the payment settings.")
     stripe.api_key = key
     return stripe
 
@@ -56,8 +58,24 @@ async def _sync_subscription(user_id: str, sub) -> None:
         "sub_checked_at": datetime.now(timezone.utc)}})
 
 
+async def _grant_lifetime(session_id: str, user_id: str) -> None:
+    """Idempotent: the transaction flips to paid once, and access is granted once, however many times this runs."""
+    res = await db.payment_transactions.update_one({"session_id": session_id, "user_id": user_id, "payment_status": {"$ne": "paid"}},
+                                                   {"$set": {"status": "completed", "payment_status": "paid", "paid_at": datetime.now(timezone.utc)}})
+    if res.modified_count:
+        await db.users.update_one({"user_id": user_id}, {"$set": {"sub_status": "lifetime", "lifetime_paid_at": datetime.now(timezone.utc)}})
+
+
 @router.post("/billing/checkout", response_model=CheckoutOut)
 async def create_checkout(body: CheckoutIn, member: dict = Depends(current_member)):
+    try:
+        return await _create_checkout(body, member)
+    except stripe.error.StripeError as e:
+        logging.getLogger(__name__).error("Stripe checkout failed: %s", type(e).__name__)
+        raise HTTPException(status_code=502, detail="The payment page could not be opened. Please try again in a moment.")
+
+
+async def _create_checkout(body: CheckoutIn, member: dict) -> CheckoutOut:
     if is_paid(member) and member["role"] != "admin":
         raise HTTPException(status_code=409, detail="You already have an active membership")
     s = _stripe()
@@ -66,23 +84,22 @@ async def create_checkout(body: CheckoutIn, member: dict = Depends(current_membe
         customer_id = s.Customer.create(email=member.get("email") or None, metadata={"user_id": member["user_id"]}).id
         await db.users.update_one({"user_id": member["user_id"]}, {"$set": {"stripe_customer_id": customer_id}})
     origin = body.origin_url.rstrip("/")
+    if not origin.startswith(("https://", "http://localhost")):
+        raise HTTPException(status_code=422, detail="Invalid return address")
     session = s.checkout.Session.create(
-        mode="subscription",
+        mode="payment",
         customer=customer_id,
         client_reference_id=member["user_id"],
-        line_items=[
-            {"price_data": {"currency": "usd", "unit_amount": MONTHLY_CENTS, "recurring": {"interval": "month"},
-                            "product_data": {"name": "The Adjutant Membership (monthly)"}}, "quantity": 1},
-            {"price_data": {"currency": "usd", "unit_amount": SIGNUP_FEE_CENTS,
-                            "product_data": {"name": "The Adjutant one-time sign-up fee"}}, "quantity": 1},
-        ],
-        subscription_data={"trial_period_days": TRIAL_DAYS, "metadata": {"user_id": member["user_id"]}},
-        metadata={"user_id": member["user_id"]},
+        line_items=[{"price_data": {"currency": "usd", "unit_amount": LIFETIME_CENTS,
+                                    "product_data": {"name": "The Adjutant - lifetime access (one-time)",
+                                                     "tax_code": TAX_CODE}}, "quantity": 1}],
+        payment_intent_data={"metadata": {"user_id": member["user_id"]}},
+        metadata={"user_id": member["user_id"], "plan": "lifetime"},
         success_url=f"{origin}/membership/success?session_id={{CHECKOUT_SESSION_ID}}",
         cancel_url=f"{origin}/membership?canceled=1",
     )
     await db.payment_transactions.insert_one({
-        "session_id": session.id, "user_id": member["user_id"], "amount": SIGNUP_FEE_CENTS / 100, "currency": "usd",
+        "session_id": session.id, "user_id": member["user_id"], "amount": LIFETIME_CENTS / 100, "currency": "usd",
         "status": "initiated", "payment_status": "pending", "created_at": datetime.now(timezone.utc)})
     return CheckoutOut(checkout_url=session.url, session_id=session.id)
 
@@ -101,11 +118,8 @@ async def checkout_status(session_id: str, member: dict = Depends(current_member
     if rec["payment_status"] != "paid":
         s = _stripe()
         sess = s.checkout.Session.retrieve(session_id)
-        if sess.status == "complete" and sess.payment_status in ("paid", "no_payment_required"):
-            await db.payment_transactions.update_one({"session_id": session_id, "payment_status": {"$ne": "paid"}},
-                                                     {"$set": {"status": "completed", "payment_status": "paid", "subscription_id": sess.subscription}})
-            if sess.subscription:
-                await _sync_subscription(member["user_id"], s.Subscription.retrieve(sess.subscription))
+        if sess.status == "complete" and sess.payment_status == "paid":
+            await _grant_lifetime(session_id, member["user_id"])
             rec = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
         elif sess.status == "expired":
             await db.payment_transactions.update_one({"session_id": session_id}, {"$set": {"status": "expired", "payment_status": "expired"}})
@@ -153,7 +167,11 @@ async def stripe_webhook(request: Request):
     except (ValueError, stripe.error.SignatureVerificationError):
         raise HTTPException(status_code=400, detail="Invalid signature")
     obj = event["data"]["object"]
-    if event["type"].startswith("customer.subscription."):
+    if event["type"] == "checkout.session.completed" and obj.get("mode") == "payment" and obj.get("payment_status") == "paid":
+        uid = (obj.get("metadata") or {}).get("user_id")
+        if uid:
+            await _grant_lifetime(obj["id"], uid)
+    elif event["type"].startswith("customer.subscription."):
         uid = (obj.get("metadata") or {}).get("user_id")
         if uid:
             await _sync_subscription(uid, obj)

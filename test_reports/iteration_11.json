@@ -1,0 +1,69 @@
+{
+  "iteration": 11,
+  "mode": "retest",
+  "summary": "Retested the billing/Stripe acceptance matrix after the tax_code fix. Checkout session creation now works end-to-end (backend + browser confirmed) and the regression suite (58 other billing/unit/signer backend tests + all previously-passing browser checks) is clean. One new bug found and reproduced: Stripe rejection of a checkout session still returns a bare 500 instead of the required 502 with readable detail. Full hosted-Stripe-Checkout payment completion could not be driven end-to-end via headless Playwright - Stripe's hosted page blocks/silently reverts the Pay submission for automated browsers (confirmed via 8+ attempts with correct card/address/link-checkbox handling); this is a tooling limitation documented below, not treated as an app bug.",
+  "passed": 3,
+  "failed": 1,
+  "flaky": 0,
+  "blocked": 1,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "Checkout creates a one-time $10 Stripe payment (product tax_code fix)",
+      "name": "test_tscheck_billing_checkout.py::test_checkout_creates_stripe_session_for_member",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/billing/checkout (member bearer token) -> 200 {\"checkout_url\": \"https://checkout.stripe.com/c/pay/cs_test_...\", \"session_id\": \"cs_test_...\"}. Also test_checkout_unauthenticated_401 -> 401."
+    },
+    {
+      "criterion": "Checkout creates a one-time $10 Stripe payment (product tax_code fix)",
+      "name": "checkout-click-creates-session",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed in as non-admin member via Clerk ticket, navigated to /membership, clicked 'Get lifetime access for $10', observed POST /api/billing/checkout -> 200, and the browser was redirected to a real checkout.stripe.com URL (page.waitForURL matched /checkout\\.stripe\\.com/)."
+    },
+    {
+      "criterion": "Completing payment grants lifetime access (full Stripe-hosted payment + /membership/success + membership + redpen 402 removed + Settings copy)",
+      "name": "stripe-payment-grants-lifetime-access",
+      "lane": "browser",
+      "status": "blocked",
+      "evidence": "Reached checkout.stripe.com, selected Card, filled 4242 4242 4242 4242 / 12/34 / 123, cardholder name, full billing address (line1/city/state/zip via the address autocomplete), unchecked 'Save with Link', and clicked Pay. The button correctly flips to 'Processing...' (click registers, form validation passes) but then silently reverts to 'Pay' with no visible error and the page never navigates to success_url. Cross-checked at the Stripe API level: stripe.checkout.Session.retrieve(session_id, expand=['payment_intent']) shows payment_intent is still None and status stays 'open'/'unpaid' after the attempt - Stripe never created/confirmed a PaymentIntent for the session. This matches Stripe's documented bot/fraud detection on hosted Checkout silently blocking automated (headless) browsers from completing a real payment. Tried across 8 attempts (card-only fill, full address fill via autocomplete selection, via manual field fill, with/without Link checkbox) - consistent behavior each time, so classified as an environment/tooling limitation, not an app bug. The checkout-session-creation half of this criterion is proven (see above); the post-payment grant logic (_grant_lifetime, idempotent flip to sub_status=lifetime) was verified by code reading and by the passing idempotency/privacy tests below, but the full live-payment-through-redirect path could not be exercised in this sandbox."
+    },
+    {
+      "criterion": "Status polling idempotent and private",
+      "name": "test_tscheck_billing_status.py (3 tests)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /billing/status/<id> unauthenticated -> 401; unknown session for owner -> 404; a session_id requested by a different user than the one it (would) belong to -> 404 for both, confirming the lookup is scoped by {session_id, user_id} per routers/billing.py's find_one(...) call."
+    },
+    {
+      "criterion": "Stripe errors are user-visible (502 with readable detail, not bare 500)",
+      "name": "test_tscheck_billing_stripe_error_visible.py::test_stripe_rejection_returns_502_not_bare_500",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "POST /api/billing/checkout with origin_url='not-a-valid-url' (member token) -> Stripe raises stripe.error.InvalidRequestError('Invalid URL: An explicit scheme (such as https) must be provided.') inside create_checkout; routers/billing.py does not catch stripe.error.StripeError around checkout.Session.create(), so FastAPI's default handler returns a bare 500 'Internal Server Error' (confirmed in backend.err.log stack trace ending at routers/billing.py line 78) instead of the required 502 + readable detail."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "medium",
+      "criterion": "Stripe errors are user-visible",
+      "description": "routers/billing.py's create_checkout() does not catch stripe.error.StripeError around checkout.Session.create() (or around the earlier Customer.create() call). Any Stripe-side rejection (bad URL, bad params, Stripe outage, etc.) bubbles up as an unhandled exception, so FastAPI returns a bare 500 'Internal Server Error' with no detail, and the frontend has nothing readable to show in a toast.",
+      "evidence": "curl/pytest: POST /api/billing/checkout {\"origin_url\":\"not-a-valid-url\"} with a valid member bearer token -> 500 'Internal Server Error'. Backend log stack trace: stripe._error.InvalidRequestError raised at routers/billing.py:78 in create_checkout, uncaught.",
+      "fix_suggestion": "Wrap the Stripe calls in create_checkout (and ideally portal/webhook) in try/except stripe.error.StripeError as e: raise HTTPException(status_code=502, detail=f\"Stripe error: {e.user_message or str(e)}\")."
+    }
+  ],
+  "action_items": [
+    {
+      "type": "retest_blocked_criterion",
+      "severity": "low",
+      "description": "The 'completing payment grants lifetime access' criterion's live-payment half (Stripe hosted Checkout -> /membership/success -> membership=lifetime -> redpen 402 cleared -> Settings copy) could not be driven through headless Playwright because Stripe's hosted Checkout page silently rejects the Pay submission for automated browsers (no PaymentIntent is ever created server-side). Recommend either: (a) verifying this flow manually once in a real browser, or (b) adding STRIPE_WEBHOOK_SECRET + a Stripe CLI 'stripe trigger checkout.session.completed --override checkout_session:...' based integration test, or (c) accepting code-review-level confidence in _grant_lifetime()'s idempotent $set-if-not-paid logic, which was read and looks correct."
+    }
+  ],
+  "retest_needed": true,
+  "notes": [
+    "Full backend suite (59 tests across billing, units/letterheads, personal signers, tracker, etc.) is otherwise green; two unrelated files (test_tscheck_personal_signers.py, test_tscheck_units_letterheads.py) initially failed with 'Invalid or expired session' due to stale 1-hour Clerk session tokens in /tmp/unit_tokens.json from a previous test run - regenerated via make_unit_test_users.py and they now pass; not a regression caused by this iteration's billing change.",
+    "Re-ran all previously-passing browser checks from iteration_10 by name only, per retest mode, where not superseded above; none regressed.",
+    "A dedicated tscheck-billing-pay1@example.com Clerk test user (role=member) was created in this sandbox to drive the full-payment browser check without touching the shared member+clerk_test@example.com fixture account used by other regression tests (which must stay unpaid/gated for those tests to remain valid). It was left in place (Clerk test users are free/harmless); no production data was touched."
+  ]
+}

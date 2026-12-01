@@ -83,7 +83,9 @@ export function Settings() {
           <h2 className="font-semibold">Membership</h2>
           <p className="text-sm">Status: <Badge variant="outline">{mem.data?.status ?? "..."}</Badge>
             {mem.data?.trial_end && <span className="ml-2 text-muted-foreground">Free month ends {new Date(mem.data.trial_end).toLocaleDateString()}</span>}</p>
-          {mem.data?.active ? <Button variant="outline" onClick={() => portal.mutate()} data-testid="settings-manage-billing">Manage billing or cancel</Button> : <Link to="/membership" className={buttonVariants()}>Become a member</Link>}
+          {mem.data?.status === "lifetime" ? <p className="text-sm text-ok" data-testid="settings-lifetime">Lifetime access. Paid once; nothing renews.</p>
+            : mem.data?.active && mem.data.status !== "admin" ? <Button variant="outline" onClick={() => portal.mutate()} data-testid="settings-manage-billing">Manage billing</Button>
+            : !mem.data?.active ? <Link to="/membership" className={buttonVariants()}>Get lifetime access for $10</Link> : null}
         </section>
       )}
       {access.signedIn && <LetterheadSettings />}
@@ -116,18 +118,16 @@ export function Membership() {
       {params.get("canceled") && <p className="mb-4 rounded-md border border-warn/40 bg-warn/5 p-3 text-sm">Checkout was canceled. No charge was made.</p>}
       <div className="rounded-2xl border border-gold/40 bg-card p-8" data-testid="membership-card">
         <div className="flex flex-wrap items-end gap-6">
-          <div><p className="text-sm text-muted-foreground">Today</p><p className="text-4xl font-semibold">$9.99</p><p className="text-xs text-muted-foreground">one-time sign-up fee</p></div>
-          <div><p className="text-sm text-muted-foreground">Month 1</p><p className="text-4xl font-semibold text-ok">Free</p></div>
-          <div><p className="text-sm text-muted-foreground">Then</p><p className="text-4xl font-semibold">$4.99<span className="text-base text-muted-foreground">/mo</span></p><p className="text-xs text-muted-foreground">billed automatically, cancel anytime</p></div>
+          <div><p className="text-sm text-muted-foreground">One payment</p><p className="text-5xl font-semibold" data-testid="membership-price">$10</p><p className="text-xs text-muted-foreground">lifetime access to everything, no subscription</p></div>
         </div>
         <ul className="mt-6 grid gap-2 text-sm md:grid-cols-2">
-          {["Save documents with version history", "Genuine editable Word (.docx) and PDF export", "AI drafting, rewriting and Ask the Adjutant", "DOCX upload & repair with The Red Pen", "Command profiles and reusable defaults", "Data export and deletion at any time"].map((f) => <li key={f} className="flex gap-2"><CheckCircle2 className="size-4 shrink-0 text-ok" /> {f}</li>)}
+          {["Save documents with version history", "Genuine editable Word (.docx) and PDF export", "AI drafting, rewriting and Ask the Adjutant", "Red Pen Word check, marked-up and corrected Word files", "Awards, staff papers, bulk LOAs and the award tracker", "Unit letterheads, saved signers and command profiles", "Data export and deletion at any time"].map((f) => <li key={f} className="flex gap-2"><CheckCircle2 className="size-4 shrink-0 text-ok" /> {f}</li>)}
         </ul>
         <div className="mt-8">
           {!access.signedIn ? <Link to="/sign-up" className={buttonVariants({ size: "lg" })} data-testid="membership-signup">Create account to join</Link>
             : mem.data?.active ? <p className="flex items-center gap-2 text-ok" data-testid="membership-active"><CheckCircle2 /> Your membership is {mem.data.status}.</p>
-            : <Button size="lg" onClick={() => checkout.mutate()} disabled={checkout.isPending} data-testid="membership-checkout">{checkout.isPending && <Loader2 className="animate-spin" />} Join for $9.99 today</Button>}
-          <p className="mt-3 text-xs text-muted-foreground">Payments are processed securely by Stripe. You will be charged $9.99 now and $4.99 every month starting 30 days after sign-up unless you cancel.</p>
+            : <Button size="lg" onClick={() => checkout.mutate()} disabled={checkout.isPending} data-testid="membership-checkout">{checkout.isPending && <Loader2 className="animate-spin" />} Get lifetime access for $10</Button>}
+          <p className="mt-3 text-xs text-muted-foreground">Payments are processed securely by Stripe. You are charged $10 once. There is no subscription and nothing renews.</p>
         </div>
       </div>
     </div>
@@ -148,7 +148,7 @@ export function MembershipSuccess() {
   }, [st.data, paid, tries, qc]);
   return (
     <div className="mx-auto max-w-lg py-10 text-center" data-testid="membership-success">
-      {paid ? <><CheckCircle2 className="mx-auto size-12 text-ok" /><h1 className="mt-4 text-2xl font-semibold">Welcome aboard.</h1><p className="mt-2 text-muted-foreground">Your membership is active. Your first month is free.</p><Link to="/" className={`${buttonVariants()} mt-6`}>Start writing</Link></>
+      {paid ? <><CheckCircle2 className="mx-auto size-12 text-ok" /><h1 className="mt-4 text-2xl font-semibold">Welcome aboard.</h1><p className="mt-2 text-muted-foreground">You have lifetime access to everything in The Adjutant.</p><Link to="/" className={`${buttonVariants()} mt-6`}>Start writing</Link></>
         : st.data?.payment_status === "expired" ? <p>This checkout session expired. <Link to="/membership" className="text-gold">Try again</Link></p>
         : <><Loader2 className="mx-auto size-10 animate-spin text-gold" /><p className="mt-4 text-muted-foreground">Confirming your payment...</p></>}
     </div>
@@ -231,7 +231,7 @@ export function Legal() {
         </ul>
       ) : (
         <ul className="list-disc space-y-2 pl-5 text-sm">
-          <li>Membership: $9.99 one-time sign-up fee, first month free, then $4.99/month until canceled. Cancel anytime from Settings.</li>
+          <li>Membership: one-time payment of $10 for lifetime access. No subscription and no recurring charges.</li>
           <li>Generated documents are drafts. You remain responsible for verification, routing and signature through authorized procedures.</li>
           <li>You may not enter classified information, CUI or other restricted government information.</li>
         </ul>

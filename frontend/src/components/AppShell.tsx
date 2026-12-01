@@ -64,7 +64,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <nav className="ml-4 hidden items-center gap-0.5 xl:flex" aria-label="Main"><NavItems /></nav>
           <div className="ml-auto flex items-center gap-2">
             {access.signedIn && !access.paid && access.loaded && (
-              <Link to="/membership" data-testid="nav-membership" className={buttonVariants({ size: "sm", variant: "outline" })}>Become a member</Link>
+              <Link to="/membership" data-testid="nav-membership" className={buttonVariants({ size: "sm", variant: "outline" })}>Get lifetime access for $10</Link>
             )}
             {access.isAdmin && <Link to="/admin" data-testid="nav-admin" className={buttonVariants({ size: "sm", variant: "ghost" })}>Admin</Link>}
             <Show when="signed-out"><SignInButton><Button size="sm" data-testid="nav-sign-in">Sign in</Button></SignInButton></Show>
@@ -105,10 +105,10 @@ export function MemberGate({ children, feature }: { children: React.ReactNode; f
     <div className="rounded-lg border border-gold/40 bg-card p-6" data-testid="member-gate">
       <p className="text-xs uppercase tracking-widest text-gold">Members only</p>
       <h3 className="mt-1 text-lg font-semibold">{feature} is part of The Adjutant membership</h3>
-      <p className="mt-1 text-sm text-muted-foreground">$9.99 one-time sign-up fee, first month free, then $4.99/month. Cancel anytime.</p>
+      <p className="mt-1 text-sm text-muted-foreground">One payment of $10 unlocks everything for life. No subscription.</p>
       <div className="mt-4 flex gap-2">
         {a.signedIn
-          ? <Link to="/membership" className={buttonVariants()} data-testid="member-gate-join">Become a member</Link>
+          ? <Link to="/membership" className={buttonVariants()} data-testid="member-gate-join">Get lifetime access for $10</Link>
           : <><Link to="/sign-up" className={buttonVariants()} data-testid="member-gate-signup">Create account</Link><Link to="/sign-in" className={buttonVariants({ variant: "outline" })}>Sign in</Link></>}
       </div>
     </div>

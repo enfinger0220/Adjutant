@@ -17,7 +17,7 @@ RANK = {r: len(ROLES) - i for i, r in enumerate(ROLES)}
 
 ENV = "live" if os.environ.get("CLERK_PUBLISHABLE_KEY", "").startswith("pk_live_") else "preview"
 IN_ENV = {"env": {"$in": [ENV, None]}}
-PAID_STATUSES = {"trialing", "active"}
+PAID_STATUSES = {"lifetime", "trialing", "active"}  # "lifetime" = one-time $10 purchase
 
 
 def effective_role(role) -> str:

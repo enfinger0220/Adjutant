@@ -18,9 +18,9 @@ Independent DON/USMC correspondence platform. Phase 1 build.
 - Admin page /admin: users/roles, rule review queue, corrections, audit.
 
 ## Billing
-- POST /api/billing/checkout: Stripe Checkout subscription mode: $4.99/mo recurring (30-day trial) + $9.99 one-time fee charged today. STRIPE_API_KEY = owner's live key (Flow B, raw stripe SDK). Status poll /api/billing/status/{sid}; /api/billing/membership refreshes from Stripe every 10 min; /api/billing/portal; /api/webhook/stripe (needs STRIPE_WEBHOOK_SECRET).
+- POST /api/billing/checkout: Stripe Checkout mode="payment", one line item $10.00 (LIFETIME_CENTS=1000, server-defined) "lifetime access". GET /api/billing/status/{session_id} polls Stripe; on paid, _grant_lifetime() idempotently marks payment_transactions paid and sets users.sub_status="lifetime" (in PAID_STATUSES -> full access forever, no renewals). Webhook POST /api/webhook/stripe handles checkout.session.completed the same way (needs STRIPE_WEBHOOK_SECRET; optional, polling suffices). Legacy subscription sync code kept for any old subscribers.
 
-- STATUS: STRIPE_API_KEY not yet provided by owner (deferred) -> /billing/checkout returns 503 "Payments are not configured yet". Admins bypass paywall for testing.
+- STATUS: STRIPE_API_KEY is the owner's key (test slot sk_test_ in preview, live slot for production). Product tax_code txcd_10103001 is required because Stripe Managed Payments is on. Stripe errors -> 502 readable detail; bad origin_url -> 422.
 
 ## Phase-2 additions
 - Bulk LOA (/bulk, routers/bulk.py POST /api/bulk/zip, paid): master LOA template with {rank} {first_name} {last_name} {event} {accomplishment} {date} {organization}; CSV parsed client-side, auto column mapping, sensitive columns (ssn/edipi/dob...) blocked; ZIP of one .docx per row + _INDEX.txt; optional save to My Documents. Max 200 rows.

@@ -1,0 +1,64 @@
+{
+  "iteration": 10,
+  "summary": "Retest of billing/paywall after STRIPE_API_KEY was corrected to a TEST SECRET key (sk_test_...). The original iteration_9 bug (wrong key TYPE - a live publishable key) is confirmed FIXED: _stripe() no longer rejects the key and stripe.Customer.create() now succeeds. However checkout is still broken by a NEW, different root cause: stripe.checkout.Session.create() in routers/billing.py now fails with stripe._error.InvalidRequestError ('Invalid line_items[0]: the product tax code is missing ... Product tax code is required for Managed Payments, which is enabled by default on your account') because the session is created with ad-hoc price_data/product_data and no tax_code, and Managed Payments is not disabled (managed_payments[enabled]=false) on the session. POST /api/billing/checkout still returns 500 for every non-admin member, so criteria 2 and 3 (checkout session creation, completing payment, granting lifetime access) still cannot be exercised end-to-end. Pricing copy, unpaid gating, and the status-endpoint privacy/auth contract (regression from iteration_9) all still pass.",
+  "passed": 4,
+  "failed": 2,
+  "checks": [
+    {
+      "criterion": "Pricing shows one-time $10 lifetime access (regression)",
+      "name": "membership-pricing-text",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed-in non-admin member on /membership sees '$10', 'lifetime access to everything, no subscription', button 'Get lifetime access for $10', fine print 'You are charged $10 once'. No forbidden pricing text. Console: 'OK pricing text verified for signed-in member'."
+    },
+    {
+      "criterion": "Checkout creates a one-time $10 Stripe payment",
+      "name": "checkout-click-creates-session",
+      "lane": "browser",
+      "status": "failed",
+      "evidence": "Signed-in non-admin member clicks 'Get lifetime access for $10'; POST /api/billing/checkout returns 500 'Internal Server Error' (expected 200 + checkout.stripe.com URL). Screenshot: checkout-click-creates-session-after-click.png."
+    },
+    {
+      "criterion": "Checkout creates a one-time $10 Stripe payment",
+      "name": "test_tscheck_billing_checkout.py",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "POST /api/billing/checkout (member token) -> 500 Internal Server Error (expected 200, checkout_url containing checkout.stripe.com). Unauthenticated POST -> 401 still passes. Backend log: stripe._error.InvalidRequestError: 'Invalid line_items[0]: the product tax code is missing ... Product tax code is required for Managed Payments' raised from routers/billing.py:77 (s.checkout.Session.create). STRIPE_API_KEY is now correctly sk_test_51UhsVJ... - key-type bug from iteration_9 is fixed, this is a new/different failure."
+    },
+    {
+      "criterion": "Completing payment grants lifetime access",
+      "name": "n/a - blocked by checkout bug (new root cause)",
+      "lane": "browser",
+      "status": "blocked",
+      "evidence": "Cannot reach Stripe's hosted checkout page to pay with 4242 4242 4242 4242 because POST /api/billing/checkout still 500s (now for the tax-code/Managed-Payments reason above, not the old key-type reason) before returning a checkout_url. /membership/success, GET /api/billing/membership -> 'lifetime', and the member-only 402->200 transition remain unverifiable until routers/billing.py sets a product tax_code or passes managed_payments={'enabled': false}."
+    },
+    {
+      "criterion": "Status polling idempotent and private",
+      "name": "test_tscheck_billing_status.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /billing/status/{id} unauthenticated -> 401. Unknown session_id for owner -> 404. Cross-user privacy check: a session_id with no row for either user returns 404 for both member and admin tokens, consistent with find_one({session_id, user_id}) scoping. Full idempotent-paid-transaction sub-case still can't be exercised end-to-end because no real paid Stripe session can be created while checkout is broken - known limitation of this run, not a pass/fail claim on that sub-case."
+    },
+    {
+      "criterion": "Regression: unpaid member still gated / admin bypass",
+      "name": "test_tscheck_billing_unpaid_gated.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/docx/markup with unpaid non-admin member token -> 402 'An active membership is required for this feature'. GET /billing/membership for that member -> {status:'none', active:false}. GET /billing/membership for admin token -> {status:'admin', active:true}. Full suite run: 57 passed, 1 failed (only the checkout bug above) - no other regressions."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "critical",
+      "criterion": "Checkout creates a one-time $10 Stripe payment / Completing payment grants lifetime access",
+      "description": "The iteration_9 bug (STRIPE_API_KEY was a live PUBLISHABLE key) is fixed - the key is now a valid sk_test_ secret key and stripe.Customer.create() succeeds. But POST /api/billing/checkout still 500s with a NEW bug: stripe.checkout.Session.create() in routers/billing.py builds its line item with inline price_data/product_data and no tax_code, and does not pass managed_payments={'enabled': False}. Because Managed Payments is enabled by default on this Stripe test account, Stripe rejects the session creation with InvalidRequestError ('Invalid line_items[0]: the product tax code is missing ... Product tax code is required for Managed Payments'). This still blocks the entire billing flow (checkout, payment completion, lifetime-access grant) for every non-admin user, for a different reason than iteration_9.",
+      "evidence": "curl-equivalent POST /api/billing/checkout (member bearer token) -> 500 Internal Server Error; backend.err.log shows stripe._error.InvalidRequestError raised from routers/billing.py:77 (s.checkout.Session.create). Reproduced identically via browser (checkout-click-creates-session check) and backend test (test_tscheck_billing_checkout.py)."
+    }
+  ],
+  "action_items": [
+    "Fix routers/billing.py's checkout.Session.create() call to either set an eligible Stripe product tax_code on the line item's product_data, or pass managed_payments={'enabled': False} on the session, to stop Stripe rejecting the session with 'the product tax code is missing'.",
+    "Blocked criterion 'Completing payment grants lifetime access' (and the paid-transaction sub-case of 'Status polling is idempotent and private') still cannot be retested until that fix lands - retest_needed.",
+    "Carried over from iteration_9 (still unaddressed, minor): checkout failure gives no visible error/toast to the user; the button just resets silently on the 500."
+  ],
+  "retest_needed": true
+}

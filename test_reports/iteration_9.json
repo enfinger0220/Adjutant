@@ -1,0 +1,70 @@
+{
+  "iteration": 9,
+  "summary": "Billing/paywall feature verified against acceptance_matrix. Root-cause bug found: STRIPE_API_KEY (env var, not in backend/.env file) is set to a LIVE PUBLISHABLE key (pk_live_...) instead of a TEST SECRET key (sk_test_...). This breaks checkout end-to-end: stripe.Customer.create() raises stripe._error.PermissionError ('This API call cannot be made with a publishable API key') and the endpoint returns 500. As a result criteria 2 and 3 (checkout session creation, completing payment, granting lifetime access) cannot succeed in the current environment. Pricing copy, gating of unpaid members, admin bypass, and the privacy/auth contract of the status endpoint all work correctly.",
+  "passed": 4,
+  "failed": 2,
+  "checks": [
+    {
+      "criterion": "Pricing shows one-time $10 lifetime access",
+      "name": "membership-pricing-text",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed-in non-admin member on /membership sees '$10', 'lifetime access to everything, no subscription', button 'Get lifetime access for $10', fine print 'Payments are processed securely by Stripe. You are charged $10 once. There is no subscription and nothing renews.' No '$9.99'/'$4.99'/'first month free' found. Screenshot: membership-pricing-text-membership-page-member.png"
+    },
+    {
+      "criterion": "Checkout creates a one-time $10 Stripe payment",
+      "name": "checkout-click-creates-session",
+      "lane": "browser",
+      "status": "failed",
+      "evidence": "Signed-in non-admin member clicks 'Get lifetime access for $10'; POST /api/billing/checkout returns 500 'Internal Server Error' (expected 200 + checkout.stripe.com URL). No toast/error shown to user on click - button just resets silently. Screenshot: checkout-click-creates-session-after-click.png"
+    },
+    {
+      "criterion": "Checkout creates a one-time $10 Stripe payment",
+      "name": "test_tscheck_billing_checkout.py",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "POST /api/billing/checkout (member token) -> 500 Internal Server Error (expected 200, checkout_url containing checkout.stripe.com). Backend log: stripe._error.PermissionError: 'This API call cannot be made with a publishable API key. Please use a secret API key.' raised from routers/billing.py line 72 (s.Customer.create). Unauthenticated POST -> 401 passed. STRIPE_API_KEY env var = pk_live_51UhsWR... (a LIVE PUBLISHABLE key), not the sk_test_ secret key the briefing/seed_facts describe."
+    },
+    {
+      "criterion": "Completing payment grants lifetime access",
+      "name": "n/a - blocked by checkout bug",
+      "lane": "browser",
+      "status": "blocked",
+      "evidence": "Cannot reach Stripe's hosted checkout page to pay with 4242 4242 4242 4242 because POST /api/billing/checkout itself 500s before returning a checkout_url (see checkout-click-creates-session). No checkout.stripe.com URL is ever produced in this environment, so /membership/success, GET /api/billing/membership -> 'lifetime', and the member-only 402->200 transition cannot be exercised end-to-end until STRIPE_API_KEY is corrected to a secret test key."
+    },
+    {
+      "criterion": "Status polling is idempotent and private",
+      "name": "test_tscheck_billing_status.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /billing/status/{id} unauthenticated -> 401 (passed). Unknown session_id for the owning user -> 404 (passed). Cross-user privacy: a session_id with no row for either user returns 404 for both member and admin tokens, consistent with the find_one({session_id, user_id}) scoping in routers/billing.py - confirms the lookup can't leak another user's row. Could not exercise the full idempotent-paid-transaction path because no real paid session can be created while checkout is broken (see above); this is a known limitation of this run, not a pass/fail claim on that sub-case."
+    },
+    {
+      "criterion": "Unpaid member still gated",
+      "name": "test_tscheck_billing_unpaid_gated.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /redpen/docx/markup with unpaid non-admin member token -> 402 {'detail':'An active membership is required for this feature'}. GET /billing/membership for that member -> {status:'none', active:false}. GET /billing/membership for admin token -> {status:'admin', active:true} confirming admin bypass. All assertions passed."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "critical",
+      "criterion": "Checkout creates a one-time $10 Stripe payment / Completing payment grants lifetime access",
+      "description": "STRIPE_API_KEY is configured as a LIVE PUBLISHABLE key (pk_live_51UhsWR336njRGqcjp1j28XlVMoBn1ilx3lCyBFUozCapwyJiKAH1GLSCoYfPlgNeG7xYQeIboYDgsrQREEANNXgo00UqGcTPYe) instead of a Stripe secret key (the briefing/seed_facts expect sk_test_...). Every call that uses stripe.api_key server-side (Customer.create, checkout.Session.create, etc.) fails with stripe._error.PermissionError, so POST /api/billing/checkout always returns 500. This blocks the entire billing flow (checkout, payment completion, lifetime-access grant) for every non-admin user. This is an environment/secrets configuration issue, not an application code bug - the billing.py code path and error handling for a missing key (503) is correct, but the key supplied is the wrong TYPE of key (publishable instead of secret), which is not handled: `_stripe()` only checks for an empty string, not that the key is actually a secret key.",
+      "evidence": "curl POST /api/billing/checkout (member bearer token) -> 500 'Internal Server Error'; backend.err.log shows stripe._error.PermissionError raised from routers/billing.py:72. Reproduced identically via browser (checkout-click-creates-session check) and backend test (test_tscheck_billing_checkout.py)."
+    },
+    {
+      "severity": "minor",
+      "criterion": "Checkout creates a one-time $10 Stripe payment",
+      "description": "When checkout fails with a 500, the UI gives no visible error/toast to the user - the 'Get lifetime access for $10' button simply returns to its normal state with no feedback, leaving the user unsure whether anything happened.",
+      "evidence": "Screenshot checkout-click-creates-session-after-click.png shows the page unchanged after the click/500 response, no error banner or toast present."
+    }
+  ],
+  "action_items": [
+    "Set STRIPE_API_KEY to the Stripe TEST SECRET key (sk_test_...) as described in seed_facts, not the live publishable key currently configured, to unblock the full billing/checkout/lifetime-access flow.",
+    "Blocked criterion 'Completing payment grants lifetime access' (and the paid-transaction sub-case of 'Status polling is idempotent and private') cannot be retested until the STRIPE_API_KEY fix lands - retest_needed.",
+    "Consider surfacing a visible error toast on checkout failure instead of silently resetting the button (minor UX gap found during this run)."
+  ],
+  "retest_needed": true
+}
